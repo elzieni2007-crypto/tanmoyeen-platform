@@ -2553,4 +2553,72 @@ FP.ready.then(()=>{if(!FP.support)return;const o=FP.org()||{};const bar=document
     new MutationObserver(mark).observe(document.body,{childList:true,subtree:true})});
 })();
 
+
+// ---------- «＋ مقترح جديد»: لفرصة من المنصة أو لدعوة خاصة بالجمعية ----------
+(function(){
+  const CURS=['جنيه','دولار','يورو','جنيه إسترليني','فرنك سويسري','ين','دولار كندي','دولار أسترالي'];
+  const ro=()=>window.FP&&FP.role&&FP.role()==='مراجع';
+  let tab='list',q='';
+  function close(){const x=$('npOv');if(x)x.remove()}
+  function listHTML(){const t=q.trim().toLowerCase();
+    const L=OPPS.filter(o=>!t||(String(o.t)+' '+String(o.d)).toLowerCase().includes(t)).slice(0,60);
+    if(!L.length)return '<div class="muted" style="padding:14px;text-align:center">مفيش فرص بالاسم ده. لو الدعوة مش على المنصة، اختار «دعوة خاصة بالجمعية».</div>';
+    return L.map(o=>`<button type="button" class="np-it" data-np="${esc(o.id)}"><b>${esc(o.t)}</b><span>${esc(o.d)}${o.dl?' · آخر موعد '+esc(fmtDate(o.dl)):''}${o.prop?' · <i>فيها مقترح</i>':''}${o.__own||o.own?' · <i>دعوة خاصة</i>':''}</span></button>`).join('')}
+  function formHTML(){return `<div class="np-f">
+    <label>الجهة المانحة *<input class="inp" id="npD" placeholder="مثلا: سفارة اليابان بالقاهرة"></label>
+    <label>عنوان الدعوة أو المشروع *<input class="inp" id="npT" placeholder="مثلا: منح المشروعات الصغيرة 2027"></label>
+    <div class="np-row"><label>قيمة المنحة<input class="inp" id="npA" inputmode="numeric" placeholder="0"></label>
+      <label>العملة<select class="inp" id="npC">${CURS.map(c=>`<option>${c}</option>`).join('')}</select></label></div>
+    <div class="np-row"><label>المدة بالشهور<input class="inp" id="npM" inputmode="numeric" value="12"></label>
+      <label>آخر موعد للتقديم<input class="inp" id="npL" type="date"></label></div>
+    <label>المجالات<div class="np-th">${THEMES.map(t=>`<label class="np-ck"><input type="checkbox" value="${esc(t)}"> ${esc(t)}</label>`).join('')}</div></label>
+    <label>نص الدعوة أو ملخصها (اختياري)<textarea class="inp" id="npX" rows="5" placeholder="الصق هنا نص الدعوة أو أهم شروطها: الأهلية والمحافظات والفئات والمستندات المطلوبة"></textarea></label>
+    <label>رابط الدعوة (اختياري)<input class="inp" id="npU" dir="ltr" placeholder="https://"></label>
+    <div class="muted" style="font-size:12.5px">الدعوة دي بتتحفظ لجمعيتك بس، ومحدش تاني يشوفها. وتقدر ترفع دليل الدعوة من صفحة المقترح بعد ما تتضاف.</div>
+    <button type="button" class="btn block" id="npGo">${ic('spark')}أضف الدعوة وابدأ المقترح</button><div class="muted" id="npSt"></div></div>`}
+  function draw(){const b=$('npBody');if(!b)return;
+    document.querySelectorAll('#npOv .np-tb').forEach(x=>x.classList.toggle('on',x.dataset.t===tab));
+    if(tab==='list'){b.innerHTML=`<input class="inp" id="npQ" placeholder="ابحث باسم الفرصة أو الممول" value="${esc(q)}"><div class="np-l" id="npL0">${listHTML()}</div>`;
+      const i=$('npQ');i.oninput=()=>{q=i.value;$('npL0').innerHTML=listHTML();bindList()};i.focus();bindList()}
+    else{b.innerHTML=formHTML();$('npGo').onclick=create}}
+  function bindList(){document.querySelectorAll('#npOv [data-np]').forEach(x=>x.onclick=()=>{close();go('proposal',x.dataset.np)})}
+  function create(){const v=id=>($(id).value||'').trim(),st=$('npSt');
+    const d=v('npD'),t=v('npT');if(!d||!t){st.textContent='اكتب اسم الجهة المانحة وعنوان الدعوة.';return}
+    const url=v('npU');if(url&&!/^https?:\/\//i.test(url)){st.textContent='الرابط لازم يبدأ بـ http أو https.';return}
+    const x=v('npX'),th=[...document.querySelectorAll('#npOv .np-th input:checked')].map(c=>c.value);
+    let o;try{o=x?analyzeCall(x,d):{}}catch(e){o={}}
+    const num=s=>{const n=+String(s||'').replace(/[^\d.]/g,'');return isFinite(n)?n:0};
+    const amt=num(v('npA')),cur=v('npC')||'جنيه';
+    o=Object.assign({th:['تنمية محلية'],geo:'all',groups:[],reqs:[],cof:0,minYears:0,minBudget:0,src:5},o,{
+      id:'u'+Date.now().toString(36),t,d,sum:o.sum||'',amt,cur,amtText:amt?money(amt,cur):'',
+      dur:num(v('npM'))||12,dl:v('npL')||'',th:th.length?th:(o.th||['تنمية محلية']),notes:x,url,site:'',srcUrl:url,
+      srcName:'أضافتها الجمعية',status:'open',stage:1,own:true,addedAt:new Date().toISOString()});
+    if(typeof fixOpp==='function')fixOpp(o);
+    OPPS.unshift(o);saveO();close();toast('أُضيفت الدعوة لجمعيتك');go('proposal',o.id)}
+  function open(){if(ro()){toast('الإضافة متاحة لمدير الحساب والمُعِد');return}close();q='';
+    const ov=document.createElement('div');ov.id='npOv';
+    ov.innerHTML=`<div class="np-c" role="dialog" aria-modal="true" aria-labelledby="npH"><div class="np-h"><h3 id="npH">مقترح جديد</h3><button type="button" class="np-x" aria-label="إغلاق">✕</button></div>
+      <div class="np-tabs"><button type="button" class="np-tb" data-t="list">فرصة من المنصة</button><button type="button" class="np-tb" data-t="own">دعوة خاصة بالجمعية</button></div>
+      <div id="npBody"></div></div>`;
+    document.body.appendChild(ov);ov.onclick=e=>{if(e.target===ov)close()};ov.querySelector('.np-x').onclick=close;
+    ov.querySelectorAll('.np-tb').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
+    document.addEventListener('keydown',function k(e){if(e.key==='Escape'){close();document.removeEventListener('keydown',k)}});
+    draw()}
+  const st=document.createElement('style');st.textContent=
+    '#npOv{position:fixed;inset:0;z-index:9000;background:rgba(10,24,48,.5);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}'+
+    '.np-c{background:var(--surface,#fff);color:var(--ink,#11243a);border-radius:16px;width:100%;max-width:560px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.3)}'+
+    '.np-h{display:flex;align-items:center;justify-content:space-between}.np-h h3{margin:0;font-size:18px}.np-x{background:none;border:0;font-size:18px;cursor:pointer;color:inherit}'+
+    '.np-tabs{display:flex;gap:6px;margin:12px 0}.np-tb{flex:1;border:1px solid var(--line,#d3dee8);background:none;border-radius:10px;padding:9px;font:inherit;font-weight:700;cursor:pointer;color:inherit}.np-tb.on{background:#1a3a6e;color:#fff;border-color:#1a3a6e}'+
+    '.np-l{max-height:50vh;overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:6px}.np-it{text-align:right;border:1px solid var(--line,#d3dee8);background:none;border-radius:10px;padding:9px 11px;font:inherit;cursor:pointer;color:inherit}.np-it:hover{border-color:#1a3a6e}.np-it b{display:block;font-size:14px}.np-it span{font-size:12.5px;color:var(--muted,#55657a)}'+
+    '.np-f{display:flex;flex-direction:column;gap:10px}.np-f>label,.np-row label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700}.np-row{display:flex;gap:8px}.np-row label{flex:1}'+
+    '.np-th{display:flex;flex-wrap:wrap;gap:6px;font-weight:400}.np-ck{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:4px;border:1px solid var(--line,#d3dee8);border-radius:999px;padding:3px 10px;font-weight:400!important}'+
+    '.np-btn{margin-inline-start:8px;white-space:nowrap}';
+  document.head.appendChild(st);
+  const _pNew=R.proposal;R.proposal=function(){_pNew.apply(this,arguments);if(ro())return;
+    const root=$('proposal');if(!root||$('npBtn'))return;
+    const b=document.createElement('button');b.type='button';b.id='npBtn';b.className='btn np-btn';b.textContent='＋ مقترح جديد';b.onclick=open;
+    const sel=$('oppSel');if(sel&&root.contains(sel))sel.insertAdjacentElement('afterend',b);
+    else{const ph=root.querySelector('.ph')||root.querySelector('.card');if(ph)ph.appendChild(b)}};
+  window.fpNewProposal=open;
+})();
 </script>
