@@ -315,3 +315,59 @@ exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.
     return res.json({ok:true,state:'trial',existed,until:cfg.until})}
   catch(e){console.error('fptrial',e);return bad(res,500,'حصلت مشكلة. جرب تاني، أو كلمنا على واتساب')}
 });
+
+// ---------- تذكير الفرص المتابَعة (fpremind) ----------
+// كل يوم 9 الصبح بتوقيت القاهرة: لكل جمعية اشتراكها ساري، بنشوف الفرص اللي دايسة عليها ⭐ «تابع»،
+// ونبعت إيميل واحد لمدير الحساب (إيميل الجمعية الأساسي) لما يفضل أسبوع على آخر موعد، وتاني لما يفضل 3 أيام.
+// الإرسال من Gmail الأدمن بكلمة مرور تطبيقات محفوظة في Secret Manager باسم GMAIL_APP_PASSWORD.
+const {onSchedule}=require('firebase-functions/v2/scheduler');
+const MAIL_PW=defineSecret('GMAIL_APP_PASSWORD');
+const APP_URL='https://elzieni2007-crypto.github.io/tanmoyeen-platform/app.html';
+const decJ=s=>{if(!s||!s.exists)return undefined;const x=s.data();if(x&&typeof x.j==='string'){try{return JSON.parse(x.j)}catch(e){return undefined}}return x};
+const escH=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okHttp=u=>/^https?:\/\/[^\s"'<>]+$/i.test(String(u||'').trim());
+const cairoToday=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
+const dayDiff=(a,b)=>Math.round((Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/864e5);
+const arDay=d=>{try{return new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}catch(e){return d}};
+const leftTxt=n=>n===0?'آخر يوم النهارده':n===1?'فاضل يوم واحد':n===2?'فاضل يومين':`فاضل ${n} أيام`;
+function remindMail(org,items){
+  const rows=items.map(x=>`<tr><td style="padding:12px 14px;border-bottom:1px solid #e6edf3"><div style="font-weight:700;font-size:15px;color:#132238">${escH(x.t)}</div>
+    <div style="color:#5b6b80;font-size:13px;margin-top:2px">${escH(x.d)} · آخر موعد ${escH(arDay(x.dl))}</div>
+    ${okHttp(x.url)?`<div style="margin-top:6px"><a href="${escH(x.url)}" style="color:#1a3a6e;font-size:13px">صفحة الدعوة والتقديم</a></div>`:''}</td>
+    <td style="padding:12px 14px;border-bottom:1px solid #e6edf3;white-space:nowrap;vertical-align:top"><span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:${x.n<=3?'#fde4e4':'#fdf2dc'};color:${x.n<=3?'#b42318':'#8a5a00'}">${leftTxt(x.n)}</span></td></tr>`).join('');
+  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f3f6fa;font-family:Tahoma,Arial,sans-serif;direction:rtl">
+  <div style="max-width:600px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border:1px solid #dde5ef;border-radius:14px;overflow:hidden">
+  <div style="background:#1a3a6e;color:#fff;padding:18px 20px"><div style="font-size:13px;opacity:.85">منصة الفرص – تنمويين مصر</div><div style="font-size:19px;font-weight:700;margin-top:4px">تذكير بمواعيد التقديم</div></div>
+  <div style="padding:18px 20px 6px;color:#132238;font-size:15px;line-height:1.8">أهلا ${escH(org.contactName||org.name||'')}،<br>دي الفرص اللي ${escH(org.name||'جمعيتكم')} بتتابعها على المنصة وآخر موعد للتقديم عليها قرّب:</div>
+  <table role="presentation" style="width:100%;border-collapse:collapse;direction:rtl;text-align:right">${rows}</table>
+  <div style="padding:18px 20px"><a href="${APP_URL}" style="display:inline-block;background:#1a3a6e;color:#fff;text-decoration:none;padding:11px 20px;border-radius:10px;font-weight:700;font-size:14px">افتح المنصة وكمّل المقترح</a></div>
+  <div style="padding:0 20px 18px;color:#5b6b80;font-size:12.5px;line-height:1.7">وصلكم الإيميل ده لأن حد من فريق الجمعية داس ⭐ «تابع» على الفرص دي في المنصة. لو مش عايزين تذكير بفرصة، افتحوها في المنصة ودوسوا «بتتابعوها» تاني عشان تشيلوها.</div>
+  </div></div></body></html>`}
+exports.fpremind=onSchedule({schedule:'0 9 * * *',timeZone:'Africa/Cairo',region:'us-central1',secrets:[MAIL_PW],timeoutSeconds:300,memory:'256MiB'},async()=>{
+  const today=cairoToday(),now=new Date();
+  const pw=(MAIL_PW.value()||'').replace(/\s+/g,'');if(!pw){console.error('fpremind: GMAIL_APP_PASSWORD فاضي');return}
+  const nodemailer=require('nodemailer');
+  const tx=nodemailer.createTransport({service:'gmail',auth:{user:ADMIN_EMAIL,pass:pw}});
+  const shared={};(await db.collection('fp_opps').get()).docs.forEach(d=>{const v=decJ(d);if(v)shared[d.id]=v});
+  const orgs=await db.collection('orgs').where('status','==','active').get();
+  let sent=0,failed=0,checked=0;
+  for(const od of orgs.docs){const org=od.data()||{};
+    const until=org.paidUntil&&org.paidUntil.toDate?org.paidUntil.toDate():null;if(!until||until<now)continue;
+    const to=String(org.email||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))continue;
+    const layer=await od.ref.collection('fp_opps').get();if(layer.empty)continue;
+    const marks={};(await od.ref.collection('fp_remind').get()).docs.forEach(d=>marks[d.id]=d.data());
+    const due=[];
+    layer.docs.forEach(d=>{const l=decJ(d);if(!l||l.__hidden||!l.watch)return;const o=Object.assign({},shared[d.id]||{},l);checked++;
+      const dl=String(o.dl||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dl)||o.status==='closed')return;
+      const n=dayDiff(dl,today);if(n<0||n>7)return;
+      const m=marks[d.id]&&marks[d.id].dl===dl?marks[d.id]:{};const kind=n<=3?'s3':'s7';if(m[kind]||(kind==='s7'&&m.s3))return;
+      due.push({id:d.id,kind,dl,n,t:o.t||'فرصة',d:o.d||'',url:o.url||o.srcUrl||''})});
+    if(!due.length)continue;due.sort((a,b)=>a.n-b.n);
+    try{await tx.sendMail({from:{name:'منصة الفرص – تنمويين مصر',address:ADMIN_EMAIL},to,replyTo:ADMIN_EMAIL,
+        subject:due.length===1?`تذكير: ${leftTxt(due[0].n)} على «${due[0].t}»`.slice(0,180):`تذكير: آخر موعد ${due.length===2?'فرصتين':due.length<=10?due.length+' فرص':due.length+' فرصة'} بتتابعوها قرّب`,
+        html:remindMail(org,due),text:due.map(x=>`${x.t} – ${x.d} – آخر موعد ${x.dl} (${leftTxt(x.n)})`).join('\n')+`\n\nافتح المنصة: ${APP_URL}`});
+      const bt=db.batch();due.forEach(x=>{const prev=marks[x.id]&&marks[x.id].dl===x.dl?marks[x.id]:{};bt.set(od.ref.collection('fp_remind').doc(x.id),Object.assign({},prev,{dl:x.dl,[x.kind]:true,at:FieldValue.serverTimestamp(),to}))});
+      await bt.commit();sent++}
+    catch(e){failed++;console.error('fpremind mail',od.id,e&&e.message)}}
+  await db.doc('fp_remind_log/'+today).set({orgs:orgs.size,watched:checked,sent,failed,at:FieldValue.serverTimestamp()},{merge:true});
+  console.log('fpremind',today,{sent,failed,checked})});
