@@ -209,6 +209,9 @@ a.btn{text-decoration:none}
 @media (max-width:1050px){.mailgrid{grid-template-columns:1fr}}
 
 .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+.dq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px 22px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line,#e5e7eb)}
+.dq-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.dq-r .inp{width:auto;min-width:0;flex:1 1 100px;max-width:170px;padding:7px 8px}
+@media (max-width:820px){.dq{grid-template-columns:1fr}}
 .fcard h4{margin:0}
 button.kpi{border:1px solid var(--line);font:inherit;color:inherit}
 @media (max-width:820px){.filters{grid-template-columns:1fr}}
@@ -752,7 +755,7 @@ const R={};
 // ---------- discover ----------
 R.discover=()=>{const list=OPPS.map(o=>({o,f:fit(o)})).filter(x=>x.f>=minFit).sort((a,b)=>b.f-a.f);
   const st=scanState||SOURCES.map(()=>'done');
-  $('discover').innerHTML=`<div class="hero"><div><div class="eb">استكشاف الفرص التلقائي</div><h1>فرص تمويل مناسبة لـ <span>${esc(P.name)}</span></h1><p>نراقب مصادر المانحين ونقيس كل فرصة على بروفايل الجمعية: مجالات العمل، والمحافظات، والمشروعات السابقة، والميزانية، والمستندات.</p></div>
+  $('discover').innerHTML=`<div class="hero"><div><div class="eb">استكشاف الفرص التلقائي</div><h1>فرص تمويل مناسبة لـ <span>${esc(P.name||'جمعيتك')}</span></h1><p>نراقب مصادر المانحين ونقيس كل فرصة على بروفايل الجمعية: مجالات العمل، والمحافظات، والمشروعات السابقة، والميزانية، والمستندات.</p></div>
   <div class="hs"><div><b>${OPPS.length}</b><small>فرصة</small></div><div><b>${OPPS.filter(o=>fit(o)>=80).length}</b><small>توافق قوي</small></div><div><b>${OPPS.filter(o=>{const d=daysLeft(o.dl);return d>=0&&d<=30}).length}</b><small>تُغلق خلال 30 يوم</small></div></div></div>
   <div class="g2"><div class="card"><h3>إعدادات البحث</h3><div class="form">
    <div class="field full"><label for="kw">الكلمات المفتاحية (من مجالات البروفايل)</label><input id="kw" value="${esc(P.themes.join('، '))}"></div>
@@ -771,7 +774,7 @@ R.discover=()=>{const list=OPPS.map(o=>({o,f:fit(o)})).filter(x=>x.f>=minFit).so
 R.dash=()=>{const pot=OPPS.filter(o=>o.stage<6).reduce((a,o)=>a+toEGP(o.amt,o.cur),0);const comp=profileCompleteness();
   const top=OPPS.filter(o=>o.stage<5).map(o=>({o,f:fit(o)})).sort((a,b)=>b.f-a.f).slice(0,4);
   const k=[['brief','t-sky',OPPS.length,'إجمالي الفرص'],['target','t-ok',OPPS.filter(o=>fit(o)>=80).length,'فرص بتوافق قوي'],['pen','t-warn',OPPS.filter(o=>o.stage===3).length,'مقترحات قيد الإعداد'],['cal','t-vio',OPPS.filter(o=>{const d=daysLeft(o.dl);return d>=0&&d<=90}).length,'مواعيد خلال 90 يوم'],['coin','t-sky',short(pot),'إجمالي التمويل المحتمل (جنيه)']];
-  $('dash').innerHTML=`<div class="ph"><div><h2>لوحة القيادة</h2><p>نظرة عامة على الفرص وخط التمويل لـ${esc(P.name)}</p></div></div>
+  $('dash').innerHTML=`<div class="ph"><div><h2>لوحة القيادة</h2><p>نظرة عامة على الفرص وخط التمويل لـ${esc(P.name||'جمعيتك')}</p></div></div>
   <div class="kpis">${k.map(([i,t,v,l])=>`<div class="kpi"><div class="ic ${t}">${ic(i)}</div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
   <div class="sec-t"><h3>${ic('up')}الفرص ذات الأولوية</h3><button class="link" data-go="opps">عرض الكل ←</button></div>
   <div class="g2" id="dashTop">${top.map(x=>oppCard(x.o)).join('')}</div>
@@ -779,13 +782,13 @@ R.dash=()=>{const pot=OPPS.filter(o=>o.stage<6).reduce((a,o)=>a+toEGP(o.amt,o.cu
   <div class="card"><h3>اكتمال بروفايل الجمعية</h3><div class="complete"><div class="ring" style="--v:${comp.pct};--c:${fitC(comp.pct)};width:110px;height:110px"><div><b style="font-size:28px">${comp.pct}%</b></div></div><div style="flex:1"><p class="muted" style="margin:0 0 8px">البروفايل هو مصدر حساب التوافق وكتابة المقترحات. كل ما كان أكمل، كانت النتائج أدق.</p>${comp.miss.slice(0,4).map(m=>`<div class="pill warn" style="margin:2px">${esc(m)}</div>`).join('')}</div></div><button class="btn soft" data-go="profile" style="margin-top:12px">استكمل البروفايل</button></div></div>`;
   bindCards($('dashTop'));$('dash').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
 // ---------- opportunities ----------
-let oq='',ost='',ofit='';
+let oq='',ost='',ofit='',odl='open',osort='fit';
 R.opps=()=>{$('opps').innerHTML=`<div class="ph"><div><h2>الفرص</h2><p>كل الفرص المكتشفة والمضافة من محلل الدعوات</p></div><button class="btn" data-go="analyzer">${ic('bot')}أضف فرصة من نص دعوة</button></div>
-  <div class="toolbar"><input id="oq" placeholder="ابحث بالعنوان أو المانح أو المجال" value="${esc(oq)}"><select id="ost"><option value="">كل المراحل</option>${STAGES.map((s,i)=>`<option value="${i}" ${ost===String(i)?'selected':''}>${s}</option>`).join('')}</select><select id="ofit"><option value="">كل نسب التوافق</option><option value="80" ${ofit==='80'?'selected':''}>قوي (80+)</option><option value="65" ${ofit==='65'?'selected':''}>جيد (65–79)</option><option value="50" ${ofit==='50'?'selected':''}>متوسط (50–64)</option><option value="0" ${ofit==='0'?'selected':''}>ضعيف (أقل من 50)</option></select></div>
+  <div class="toolbar"><input id="oq" placeholder="ابحث بالعنوان أو المانح أو المجال" value="${esc(oq)}"><select id="odl" aria-label="آخر موعد">${[['open','المفتوحة بس'],['7','بتقفل خلال أسبوع'],['30','بتقفل خلال شهر'],['90','بتقفل خلال 3 شهور'],['','كل المواعيد'],['closed','المنتهية']].map(([v,t])=>`<option value="${v}" ${odl===v?'selected':''}>${t}</option>`).join('')}</select><select id="osort" aria-label="الترتيب"><option value="fit" ${osort==='fit'?'selected':''}>الأنسب لجمعيتك</option><option value="dl" ${osort==='dl'?'selected':''}>اللي بتقفل الأول</option></select><select id="ost"><option value="">كل المراحل</option>${STAGES.map((s,i)=>`<option value="${i}" ${ost===String(i)?'selected':''}>${s}</option>`).join('')}</select><select id="ofit"><option value="">كل نسب التوافق</option><option value="80" ${ofit==='80'?'selected':''}>قوي (80+)</option><option value="65" ${ofit==='65'?'selected':''}>جيد (65–79)</option><option value="50" ${ofit==='50'?'selected':''}>متوسط (50–64)</option><option value="0" ${ofit==='0'?'selected':''}>ضعيف (أقل من 50)</option></select></div>
   <div class="g2" id="oppList"></div>`;
-  const draw=()=>{const l=OPPS.filter(o=>{const f=fit(o);const band=ofit===''?true:ofit==='80'?f>=80:ofit==='65'?f>=65&&f<80:ofit==='50'?f>=50&&f<65:f<50;return(!oq||(o.t+o.d+o.th.join(' ')).includes(oq))&&(ost===''||o.stage==+ost)&&band}).sort((a,b)=>fit(b)-fit(a));
+  const draw=()=>{const l=OPPS.filter(o=>{const f=fit(o);const band=ofit===''?true:ofit==='80'?f>=80:ofit==='65'?f>=65&&f<80:ofit==='50'?f>=50&&f<65:f<50;return qOk(o,oq)&&(ost===''||o.stage==+ost)&&band&&dlOk(o,odl)}).sort((a,b)=>osort==='dl'?byDl(a,b):fit(b)-fit(a));
     $('oppList').innerHTML=l.map(oppCard).join('')||'<div class="card empty full">لا توجد فرص مطابقة.</div>';bindCards($('oppList'))};
-  $('oq').oninput=e=>{oq=e.target.value.trim();draw()};$('ost').onchange=e=>{ost=e.target.value;draw()};$('ofit').onchange=e=>{ofit=e.target.value;draw()};
+  $('oq').oninput=e=>{oq=e.target.value.trim();draw()};$('ost').onchange=e=>{ost=e.target.value;draw()};$('ofit').onchange=e=>{ofit=e.target.value;draw()};$('odl').onchange=e=>{odl=e.target.value;draw()};$('osort').onchange=e=>{osort=e.target.value;draw()};
   $('opps').querySelector('[data-go]').onclick=()=>go('analyzer');draw()};
 // ---------- details ----------
 R.details=()=>{const o=OBY(cur)||OPPS[0];cur=o.id;const d=dims(o),f=fit(o),ins=insights(o),dec=decision(o);
@@ -960,7 +963,7 @@ function oppCard(o){const f=fit(o);return `<article class="oc" data-open="${esc(
 // ---------- discover (reads the daily scan record) ----------
 R.discover=()=>{const list=OPPS.map(o=>({o,f:fit(o)})).filter(x=>x.f>=minFit).sort((a,b)=>{const ca=oStatus(a.o)==='closed',cb=oStatus(b.o)==='closed';return ca!==cb?(ca?1:-1):b.f-a.f});
   const srcs={};OPPS.forEach(o=>{const s=srcOf(o);srcs[s]=(srcs[s]||0)+1});const m=META||{};
-  $('discover').innerHTML=`<div class="hero"><div><div class="eb">استكشاف الفرص التلقائي</div><h1>فرص تمويل مناسبة لـ <span>${esc(P.name)}</span></h1><p>بحث يومي على الإنترنت عن دعوات مفتوحة للجمعيات المصرية، وكل فرصة مقيسة على بروفايل الجمعية ومرتبطة بإعلانها الأصلي.</p></div>
+  $('discover').innerHTML=`<div class="hero"><div><div class="eb">استكشاف الفرص التلقائي</div><h1>فرص تمويل مناسبة لـ <span>${esc(P.name||'جمعيتك')}</span></h1><p>بحث يومي على الإنترنت عن دعوات مفتوحة للجمعيات المصرية، وكل فرصة مقيسة على بروفايل الجمعية ومرتبطة بإعلانها الأصلي.</p></div>
   <div class="hs"><div><b>${OPPS.filter(o=>oStatus(o)!=='closed').length}</b><small>فرصة متاحة</small></div><div><b>${OPPS.filter(o=>oStatus(o)!=='closed'&&fit(o)>=65).length}</b><small>توافق جيد فأعلى</small></div><div><b>${OPPS.filter(o=>{const d=daysLeft(o.dl);return o.dl&&d>=0&&d<=30}).length}</b><small>تُغلق خلال 30 يوم</small></div></div></div>
   <div class="g2"><div class="card"><h3>البحث التلقائي اليومي</h3>
    <div class="sumrows" style="grid-template-columns:1fr"><div><div class="ic t-sky">${ic('clock')}</div><div><small>الموعد</small>فرص مصر والأمم المتحدة كل يوم 7:15 صباحًا، والإقليمية والعالمية الأحد والأربعاء (بتوقيت القاهرة)</div></div>
@@ -1318,14 +1321,30 @@ function oppCard(o){const f=fit(o);return `<article class="oc" data-open="${esc(
   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px"><span class="muted">تناسب منظمات:</span>${sizePills(oppSizes(o))}</div>
   <div class="bar"><i style="width:${f}%;background:${fitC(f)}"></i></div></article>`}
 // ---------- discover with classification filters ----------
-let dSize='all',dRoute='',dCat='',dScope='',dEg='';
+let dSize='all',dRoute='',dCat='',dScope='',dEg='',dQ='',dDl='open',dFrom='',dTo='';
+// بحث نصي بيتجاهل الفروق البسيطة في الكتابة (أ/إ/آ/ا، ة/ه، ى/ي)
+const normAr=t=>String(t||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+const oppText=o=>normAr([o.t,o.d,(o.th||[]).join(' '),o.sum,geoText(o.geo),(o.groups||[]).join(' ')].join(' '));
+const qOk=(o,q)=>{q=normAr(q);if(!q)return true;const T=oppText(o);return q.split(' ').every(w=>T.includes(w)||(w.length>3&&w.startsWith('ال')&&T.includes(w.slice(2))))};
+// فلتر آخر موعد: open = مش منتهية، رقم = بتقفل خلال N يوم، closed = المنتهية، ومن/إلى = تاريخ محدد
+const dlOk=(o,mode,from,to)=>{const st=oStatus(o),dl=o.dl||'';
+  if(from||to){if(!dl)return false;if(!from)from=new Date().toLocaleDateString('en-CA');if(dl<from)return false;if(to&&dl>to)return false;return true}
+  if(!mode)return true;if(mode==='open')return st!=='closed';if(mode==='closed')return st==='closed';
+  const n=+mode;if(!dl||st==='closed')return false;const d=daysLeft(dl);return d>=0&&d<=n};
+const DL_OPTS=[['open','المفتوحة'],['7','بتقفل خلال أسبوع'],['30','خلال شهر'],['90','خلال 3 شهور'],['','الكل'],['closed','المنتهية']];
+const dlChips=(id,cur)=>`<div class="chips" id="${id}">${DL_OPTS.map(([v,t])=>`<button class="chip" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
+const byDl=(a,b)=>{const ca=oStatus(a)==='closed',cb=oStatus(b)==='closed';if(ca!==cb)return ca?1:-1;const x=a.dl||'9999',y=b.dl||'9999';return ca?(y<x?-1:y>x?1:0):(x<y?-1:x>y?1:0)};
 const filtOpp=o=>{const s=oppSizes(o);if(dSize==='fit'&&!s.includes(orgSize()))return false;if(['small','medium','large'].includes(dSize)&&!s.includes(dSize))return false;
-  const r=oppRoute(o);if(dRoute&&!(r===dRoute||r==='both'))return false;if(dCat&&oppCat(o)!==dCat)return false;if(dScope&&oScope(o)!==dScope)return false;if(dEg&&oEg(o)!==dEg)return false;return true};
-R.discover=()=>{const list=OPPS.filter(filtOpp).map(o=>({o,f:fit(o)})).filter(x=>x.f>=minFit).sort((a,b)=>{const ca=oStatus(a.o)==='closed',cb=oStatus(b.o)==='closed';return ca!==cb?(ca?1:-1):b.f-a.f});
+  const r=oppRoute(o);if(dRoute&&!(r===dRoute||r==='both'))return false;if(dCat&&oppCat(o)!==dCat)return false;if(dScope&&oScope(o)!==dScope)return false;if(dEg&&oEg(o)!==dEg)return false;if(!qOk(o,dQ))return false;if(!dlOk(o,dTo||dFrom?'':dDl,dFrom,dTo))return false;return true};
+R.discover=()=>{const list=OPPS.filter(filtOpp).map(o=>({o,f:fit(o)})).filter(x=>x.f>=minFit).sort((a,b)=>{if(dSort==='dl')return byDl(a.o,b.o);const ca=oStatus(a.o)==='closed',cb=oStatus(b.o)==='closed';return ca!==cb?(ca?1:-1):b.f-a.f});
   const m=META||{},os=orgSize();const chips=(id,cur,opts)=>`<div class="chips" id="${id}">${opts.map(([v,t])=>`<button class="chip" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
-  $('discover').innerHTML=`<div class="hero"><div><div class="eb">استكشاف الفرص التلقائي</div><h1>فرص تمويل مناسبة لـ <span>${esc(P.name)}</span></h1><p>بحث يومي عن دعوات المانحين المباشرة والمنح الفرعية من المنظمات الدولية والمؤسسات، مصنفة حسب حجم المنظمة وطريق التمويل، ومقيسة على بروفايل الجمعية.</p></div>
+  $('discover').innerHTML=`<div class="hero"><div><div class="eb">استكشاف الفرص التلقائي</div><h1>فرص تمويل مناسبة لـ <span>${esc(P.name||'جمعيتك')}</span></h1><p>بحث يومي عن دعوات المانحين المباشرة والمنح الفرعية من المنظمات الدولية والمؤسسات، مصنفة حسب حجم المنظمة وطريق التمويل، ومقيسة على بروفايل الجمعية.</p></div>
   <div class="hs"><div><b>${OPPS.filter(o=>oStatus(o)!=='closed').length}</b><small>فرصة متاحة</small></div><div><b>${OPPS.filter(o=>oStatus(o)!=='closed'&&oppSizes(o).includes(os)).length}</b><small>تناسب حجم جمعيتك</small></div><div><b>${FUNDERS.length}</b><small>ممول في الدليل</small></div></div></div>
-  <div class="card"><div class="filters">
+  <div class="card"><div class="dq">
+    <div class="field"><label for="dQ">ابحث</label><input id="dQ" class="inp" type="search" placeholder="اسم الفرصة أو الممول أو المجال أو المحافظة" value="${esc(dQ)}"></div>
+    <div class="field"><label>آخر موعد للتقديم</label>${dlChips('fDl',dTo||dFrom?'-':dDl)}
+     <div class="dq-r"><span class="muted">أو من</span><input id="dFrom" class="inp" type="date" value="${esc(dFrom)}" aria-label="من تاريخ"><span class="muted">إلى</span><input id="dTo" class="inp" type="date" value="${esc(dTo)}" aria-label="إلى تاريخ">${dFrom||dTo?'<button class="link" id="dClr">امسح التاريخ</button>':''}</div></div></div>
+   <div class="filters">
     <div class="field"><label>حجم المنظمة <span class="muted">(جمعيتك: ${SIZE_AR[os]} حسب ميزانيتها)</span></label>${chips('fSize',dSize,[['fit','المناسب لجمعيتنا'],['all','الكل'],['small','صغيرة'],['medium','متوسطة'],['large','كبيرة']])}</div>
     <div class="field"><label>طريق التمويل</label>${chips('fRoute',dRoute,[['','الكل'],['direct','مباشر من المانح'],['subgrant','منح فرعية عبر منظمات']])}</div>
     <div class="field"><label for="fCat">نوع الممول</label><select id="fCat" class="inp"><option value="">كل الأنواع</option>${Object.entries(CAT_AR).map(([k,v])=>`<option value="${k}" ${k===dCat?'selected':''}>${v}</option>`).join('')}</select></div>
@@ -1341,7 +1360,11 @@ R.discover=()=>{const list=OPPS.filter(filtOpp).map(o=>({o,f:fit(o)})).filter(x=
   $('minfit').onclick=e=>{const b=e.target.closest('[data-v]');if(b){minFit=+b.dataset.v;R.discover()}};
   $('fScope').onclick=e=>{const b=e.target.closest('[data-v]');if(b){dScope=b.dataset.v;R.discover()}};
   $('fEg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){dEg=b.dataset.v;R.discover()}};
-  $('fCat').onchange=e=>{dCat=e.target.value;R.discover()}};
+  $('fCat').onchange=e=>{dCat=e.target.value;R.discover()};
+  $('fDl').onclick=e=>{const b=e.target.closest('[data-v]');if(b){dDl=b.dataset.v;dFrom=dTo='';R.discover()}};
+  $('dFrom').onchange=e=>{dFrom=e.target.value;R.discover()};$('dTo').onchange=e=>{dTo=e.target.value;R.discover()};
+  const clr=$('dClr');if(clr)clr.onclick=()=>{dFrom=dTo='';R.discover()};
+  let qt;$('dQ').oninput=e=>{clearTimeout(qt);const v=e.target.value;qt=setTimeout(()=>{dQ=v;R.discover();const i=$('dQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)}};
 // ---------- funders directory ----------
 let fq='',fCat='',fRoute='',fSizeF='all';
 const funderFit=f=>{let s=0;const os=orgSize();if((f.sizes||[]).includes(os))s+=50;const ov=(f.th||[]).filter(t=>P.themes.includes(t)).length;s+=Math.min(35,ov*12);
@@ -1716,7 +1739,7 @@ const _discAdd=R.discover;R.discover=()=>{_discAdd();const D=$('discover'),L=$('
   const nNew=OPPS.filter(o=>isNewOpp(o)&&oStatus(o)!=='closed').length;
   const hs=D.querySelector('.hs');if(hs)hs.insertAdjacentHTML('afterbegin',`<div><b>${nNew}</b><small>جديدة آخر 7 أيام</small></div>`);
   const fl=D.querySelector('.filters');if(fl)fl.insertAdjacentHTML('afterbegin',`<div class="field"><label>الترتيب</label><div class="chips" id="fSort">
-    <button class="chip" data-v="fit" aria-pressed="${dSort==='fit'}">الأنسب لجمعيتك</button><button class="chip" data-v="new" aria-pressed="${dSort==='new'}">الأحدث إضافة</button>
+    <button class="chip" data-v="fit" aria-pressed="${dSort==='fit'}">الأنسب لجمعيتك</button><button class="chip" data-v="new" aria-pressed="${dSort==='new'}">الأحدث إضافة</button><button class="chip" data-v="dl" aria-pressed="${dSort==='dl'}">اللي بتقفل الأول</button>
     <button class="chip" data-v="only" aria-pressed="${dNew}">الجديد بس (${nNew})</button></div></div>`);
   const cards=[...L.querySelectorAll('article.oc')];
   if(dNew)cards.forEach(c=>{if(!isNewOpp(OBY(c.dataset.open)))c.remove()});
@@ -2620,5 +2643,173 @@ FP.ready.then(()=>{if(!FP.support)return;const o=FP.org()||{};const bar=document
     const sel=$('oppSel');if(sel&&root.contains(sel))sel.insertAdjacentElement('afterend',b);
     else{const ph=root.querySelector('.ph')||root.querySelector('.card');if(ph)ph.appendChild(b)}};
   window.fpNewProposal=open;
+})();
+// ---------- تسهيل الاستخدام: صفحة فرص واحدة، توافق مع بروفايل ناقص، قايمة الأوراق، فلاتر وتنقل الموبايل ----------
+(function(){
+  const LOW=40;const lowProf=()=>{try{return profileCompleteness().pct<LOW}catch(e){return false}};
+  const mob=()=>matchMedia('(max-width:820px)').matches;
+  const OPP_PAGES=['discover','opps','details','funders','gonogo','comp','analyzer'];
+
+  // (4) صفحة واحدة للفرص: «الفرص» = الاستكشاف، والتفاصيل بتتفتح من الكارت
+  const di=NAV.findIndex(n=>n!=='-'&&n[0]==='discover');if(di>=0)NAV[di]=['discover','الفرص',NAV[di][2]];
+  for(let i=NAV.length-1;i>=0;i--){const n=NAV[i];if(n!=='-'&&(n[0]==='opps'||n[0]==='details'))NAV.splice(i,1)}
+  const _go=go;go=function(p,id){if(p==='opps')p='discover';_go(p,id);
+    if(['details','gonogo','comp'].includes(p))document.querySelectorAll('.nav button[data-p="discover"]').forEach(b=>b.classList.add('active'));
+    bnavMark(p)};
+  let dStage='';
+  const _rd=R.discover;R.discover=function(){_rd.apply(this,arguments);const D=$('discover'),L=$('discList');if(!D)return;
+    const fl=D.querySelector('.filters');
+    if(fl&&!$('fStage'))fl.insertAdjacentHTML('beforeend',`<div class="field"><label for="fStage">مرحلتها عندكم</label><select id="fStage" class="inp"><option value="">كل المراحل</option>${STAGES.map((s,i)=>`<option value="${i}" ${dStage===String(i)?'selected':''}>${esc(s)}</option>`).join('')}</select></div>`);
+    const st=$('fStage');if(st)st.onchange=e=>{dStage=e.target.value;R.discover()};
+    if(L&&dStage!==''){L.querySelectorAll('article.oc').forEach(c=>{const o=OBY(c.dataset.open);if(!o||String(o.stage||0)!==dStage)c.remove()});
+      if(!L.querySelector('article.oc'))L.innerHTML='<div class="card empty full">مفيش فرص في المرحلة دي بالفلاتر الحالية.</div>'}
+    const h=D.querySelector('.sec-t h3');if(h&&L)h.lastChild.textContent=` الفرص (${L.querySelectorAll('article.oc').length})`;
+    // (3) على الموبايل: البحث وآخر موعد ظاهرين، والباقي في زرار
+    const card=D.querySelector('.dq')?.closest('.card');
+    if(card&&!card.querySelector('.ftog')){
+      const on=[dSize!=='all',dRoute,dCat,dScope,dEg,minFit>0,typeof dSort!=='undefined'&&dSort!=='fit',typeof dNew!=='undefined'&&dNew,dStage!==''].filter(Boolean).length;
+      card.classList.add('fold');card.classList.toggle('open',fOpen);
+      const meta=card.lastElementChild;if(meta&&meta.classList.contains('muted'))meta.classList.add('fmeta');
+      card.querySelector('.dq').insertAdjacentHTML('afterend',`<button type="button" class="ftog" aria-expanded="${fOpen}">${fOpen?'إخفاء الفلاتر':'فلاتر وترتيب'}${on?` <span class="fcount">${on}</span>`:''}</button>`);
+      card.querySelector('.ftog').onclick=()=>{fOpen=!fOpen;R.discover()}}
+    if(L)noResultsHelp(L)};
+  let fOpen=false;
+  function noResultsHelp(L){if(L.querySelector('article.oc'))return;const e=L.querySelector('.empty');if(!e||e.querySelector('.nrh'))return;
+    e.insertAdjacentHTML('beforeend',`<div class="nrh"><button class="btn soft" id="nrAll">اعرض كل الفرص</button></div>`);
+    $('nrAll').onclick=()=>{dQ='';dDl='open';dFrom=dTo='';dSize='all';dRoute='';dCat='';dScope='';dEg='';minFit=0;dStage='';try{dNew=false}catch(x){}R.discover()}}
+
+  // (2) نسبة التوافق مش بتتحسب صح والبروفايل ناقص: نقول للجمعية تكمّله بدل «لا تتقدم»
+  const _oc=oppCard;oppCard=function(o){const h=_oc(o);if(!lowProf())return h;
+    return h.replace(/<div class="score"[^>]*>[\s\S]*?<\/div>/,'<div class="score na" title="كمّل بروفايل الجمعية عشان نحسب التوافق"><b>؟</b><small>كمّل البروفايل</small></div>')};
+  const _det=R.details;R.details=function(){_det.apply(this,arguments);const o=OBY(cur);const D=$('details');if(!o||!D)return;
+    if(lowProf()){const pct=profileCompleteness().pct;
+      const ring=D.querySelector('.ring');const rc=ring&&ring.closest('.card');
+      if(rc)rc.innerHTML=`<div class="muted">نسبة التوافق</div><div class="ring" style="--v:${pct};--c:var(--warn)"><div><b>؟</b></div></div>
+        <b>لسه مانقدرش نحسبها</b><p class="muted" style="margin:8px 0 12px">بروفايل الجمعية مكتمل ${pct}% بس. كمّله عشان نحسب التوافق ونطلّع توصية دقيقة.</p>
+        <button class="btn block" data-go="profile">كمّل البروفايل</button>`;
+      D.querySelectorAll('.card').forEach(c=>{const t=c.querySelector('h3');if(t&&t.textContent.includes('تقييم التوافق'))c.innerHTML=`<h3>تقييم التوافق مع بروفايل الجمعية</h3><p class="muted" style="margin:0">هيظهر هنا بعد ما تكمّلوا البروفايل (الرؤية والمجالات والمحافظات والميزانيات والمشروعات السابقة).</p>`});
+      D.querySelectorAll('[data-go="profile"]').forEach(b=>b.onclick=()=>go('profile'))}
+    // (6) الأوراق والمتطلبات: قايمة ✓/✗ بعداد بدل سطور «متطلب غير مستوفى»
+    const rows=compRows(o);const lists=D.querySelector('.lists');
+    if(lists){lists.querySelectorAll('li').forEach(li=>{const t=li.textContent;if(t.startsWith('متطلب غير مستوفى')||rows.some(r=>t.startsWith(r.req+':')))li.remove()});
+      lists.querySelectorAll('ul').forEach(u=>{if(!u.children.length)u.innerHTML='<li>لا توجد ملاحظات</li>'})}
+    if(rows.length&&lists&&!D.querySelector('.reqck')){const ok=rows.filter(r=>r.st==='مكتمل').length;
+      const ic2=s=>s==='مكتمل'?['ok','✓']:s==='ناقص'?['bad','✗']:['warn','!'];
+      const hint=r=>{if(r.st==='مكتمل')return '';if(r.st==='ناقص'&&DOCS[r.k])return 'مش متوفر، أو لسه ماتسجلش في البروفايل';const e=String(r.ev||'').replace(/[\s·—-]+$/,'').trim();return e?esc(e):'مش مسجل في البروفايل'};
+      lists.insertAdjacentHTML('beforebegin',`<div class="card reqck"><div class="reqh"><h3>الأوراق والمتطلبات</h3><span class="pill ${ok===rows.length?'ok':ok>=rows.length/2?'warn':'bad'}">مستوفى ${ok} من ${rows.length}</span></div>
+        <ul>${rows.map(r=>{const [c,m]=ic2(r.st);return `<li><span class="rk ${c}">${m}</span><div><b>${esc(r.req)}</b>${hint(r)?`<small>${hint(r)}</small>`:''}</div></li>`}).join('')}</ul>
+        <div class="reqa"><button class="btn soft" data-go="profile">حدّث المستندات في البروفايل</button><button class="link" data-go="comp">التفاصيل الكاملة ←</button></div></div>`);
+      D.querySelectorAll('.reqck [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))}};
+
+  // (7) لوحة القيادة: الأرقام على الفرص المفتوحة بس
+  const _dash=R.dash;R.dash=function(){_dash.apply(this,arguments);const D=$('dash');if(!D)return;
+    const open=OPPS.filter(o=>oStatus(o)!=='closed');
+    const pot=open.filter(o=>(o.stage||0)<6&&o.amt).reduce((a,o)=>a+toEGP(o.amt,o.cur),0);
+    D.querySelectorAll('.kpi').forEach(k=>{const s=k.querySelector('small'),b=k.querySelector('b');if(!s||!b)return;const t=s.textContent;
+      if(t==='إجمالي الفرص'){b.textContent=open.length;s.textContent='فرص مفتوحة دلوقتي'}
+      else if(t.startsWith('إجمالي التمويل المحتمل')){b.textContent=pot?short(pot):'—';s.textContent='قيمة الفرص المفتوحة (تقريبا بالجنيه)';k.title='مجموع قيمة الفرص المفتوحة بعد تحويل العملات للجنيه تقريبا. ده سقف المنح المعلن، مش مبلغ مضمون.'}});
+    const T=$('dashTop');if(T){const top=open.filter(o=>(o.stage||0)<5).map(o=>({o,f:fit(o)})).sort((a,b)=>lowProf()?((a.o.dl||'9')<(b.o.dl||'9')?-1:1):b.f-a.f).slice(0,4);
+      T.innerHTML=top.map(x=>oppCard(x.o)).join('')||'<div class="card empty full">مفيش فرص مفتوحة دلوقتي. افتح «الفرص» وشوف الجديد.</div>';bindCards(T)}};
+
+  // (8) شريط تنقل تحت على الموبايل
+  const TABS=[['dash','الرئيسية','grid'],['discover','الفرص','search'],['proposal','المقترح','pen'],['profile','الجمعية','org'],['more','المزيد','menu']];
+  const tabOf=p=>p==='dash'?'dash':OPP_PAGES.includes(p)?'discover':p==='proposal'?'proposal':p==='profile'?'profile':'more';
+  function bnavMark(p){const t=tabOf(p);document.querySelectorAll('.bnav button').forEach(b=>{const a=b.dataset.t===t;b.classList.toggle('on',a);if(a)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
+  const MENU_SVG='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  function bnav(){if(document.querySelector('.bnav'))return;const n=document.createElement('nav');n.className='bnav';n.setAttribute('aria-label','التنقل');
+    n.innerHTML=TABS.map(([t,l,i])=>`<button type="button" data-t="${t}">${i==='menu'?MENU_SVG:ic(i)}<span>${l}</span></button>`).join('');
+    n.onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='more')return more();go(b.dataset.t)};document.body.appendChild(n);bnavMark(page)}
+  function more(){const x=document.getElementById('bmore');if(x){x.remove();return}
+    const by={};NAV.forEach(n=>{if(n!=='-')by[n[0]]=n});
+    const groups=NAV_GROUPS.map(([lb,ids])=>{const it=ids.filter(id=>by[id]).map(id=>`<button type="button" data-p="${id}" class="${id===page?'on':''}">${ic(by[id][2])}<span>${esc(by[id][1])}</span></button>`).join('');return it?`<div class="bm-g">${lb?`<div class="bm-l">${esc(lb)}</div>`:''}${it}</div>`:''}).join('');
+    const o=document.createElement('div');o.id='bmore';o.innerHTML=`<div class="bm-s" role="dialog" aria-label="كل الصفحات"><div class="bm-h"><b>كل الصفحات</b><button type="button" class="bm-x" aria-label="قفل">✕</button></div>${groups}
+      <div class="bm-g bm-links"><a href="index.html">👥 الحساب والفريق</a><a href="guide.html" target="_blank" rel="noopener">📘 الدليل</a></div></div>`;
+    o.onclick=e=>{if(e.target===o||e.target.closest('.bm-x'))return o.remove();const b=e.target.closest('[data-p]');if(b){o.remove();go(b.dataset.p)}};document.body.appendChild(o)}
+  addEventListener('keydown',e=>{if(e.key==='Escape'){const x=document.getElementById('bmore');if(x)x.remove()}});
+
+  const st=document.createElement('style');st.textContent=`
+  .score.na{--c:var(--warn);--v:0}.score.na b{color:var(--warn)}.score.na small{font-size:9.5px;line-height:1.2;text-align:center}
+  .reqck .reqh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.reqck .reqh h3{margin:0}
+  .reqck ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+  .reqck li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}.reqck li small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .rk{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}.rk.ok{background:var(--ok)}.rk.bad{background:var(--bad)}.rk.warn{background:var(--warn)}
+  .reqa{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .ftog{display:none}.nrh{margin-top:12px}
+  .bnav,#bmore{display:none}
+  @media (max-width:820px){
+    .reqck ul{grid-template-columns:1fr}
+    .card.fold:not(.open) .filters,.card.fold:not(.open) .fmeta{display:none}
+    .card.fold .dq{border-bottom:0;margin-bottom:0;padding-bottom:6px}
+    .ftog{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:6px 0 4px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);font:700 14px inherit;font-family:inherit;cursor:pointer}
+    .card.fold.open .ftog{margin-bottom:14px}
+    .fcount{background:var(--accent);color:#fff;border-radius:999px;min-width:20px;height:20px;display:inline-grid;place-items:center;font-size:12px;padding:0 6px}
+    #discover .hero{padding:18px}#discover .hero p{display:none}#discover .hero h1{font-size:21px;margin:4px 0 12px}
+    #discover .hero .hs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}#discover .hero .hs>div{padding:8px 4px;min-width:0;text-align:center}
+    #discover .hero .hs b{font-size:18px}#discover .hero .hs small{font-size:10.5px;line-height:1.3}
+    .rail .nav{display:none}
+    body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+    .toast{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+    .bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset-inline:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px rgba(0,0,0,.06)}
+    .bnav button{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:var(--muted);font:600 11.5px inherit;font-family:inherit;padding:6px 2px;border-radius:10px;cursor:pointer;min-height:48px}
+    .bnav button svg{width:22px;height:22px}.bnav button.on{color:var(--accent);background:var(--accent-soft,rgba(14,140,200,.08))}
+    #bmore{display:block;position:fixed;inset:0;z-index:40;background:rgba(10,20,30,.45)}
+    .bm-s{position:absolute;inset-inline:0;bottom:0;max-height:82vh;overflow:auto;background:var(--surface);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+    .bm-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.bm-x{border:0;background:var(--surface2);width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;color:var(--ink)}
+    .bm-g{padding:6px 0;border-bottom:1px solid var(--line)}.bm-g:last-child{border:0}.bm-l{font-size:12px;color:var(--muted);margin:6px 4px}
+    .bm-g button,.bm-g a{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--ink);font:600 15px inherit;font-family:inherit;padding:11px 8px;border-radius:10px;text-decoration:none;cursor:pointer;text-align:start}
+      .bm-g svg{width:20px;height:20px;flex:none}
+    .bm-g button.on{background:var(--accent-soft,rgba(14,140,200,.08));color:var(--accent)}
+  }
+  @media print{.bnav,#bmore{display:none!important}}`;document.head.appendChild(st);
+  try{renderNav()}catch(e){}bnav();
+  if(typeof MODE!=='undefined'&&MODE==='local'){try{if(page==='opps')go('discover');else R[page]()}catch(e){}}
+})();
+// ---------- ⭐ متابعة الفرصة: تذكير على إيميل مدير حساب الجمعية قبل آخر موعد بأسبوع و3 أيام ----------
+(function(){
+  const ro=()=>window.FP&&FP.role&&FP.role()==='مراجع';
+  const isW=o=>!!(o&&o.watch);
+  const wList=()=>OPPS.filter(o=>isW(o)&&oStatus(o)!=='closed').sort((a,b)=>(a.dl||'9999')<(b.dl||'9999')?-1:1);
+  const left=o=>{if(!o.dl)return 'آخر موعد مش محدد';const d=daysLeft(o.dl);return d<0?'انتهت':d===0?'آخر يوم النهارده':d===1?'فاضل يوم':d===2?'فاضل يومين':`فاضل ${d} يوم`};
+  const MSG='هنبعت تذكير على إيميل مدير حساب الجمعية قبل آخر موعد بأسبوع وقبله بـ 3 أيام';
+  function toggle(id){const o=OBY(id);if(!o)return;if(ro())return toast('المراجع مايقدرش يغيّر المتابعة. اطلبها من مدير الحساب أو المُعِد');
+    if(!isW(o)&&oStatus(o)==='closed')return toast('آخر موعد للفرصة دي عدى');
+    o.watch=!isW(o);o.watchAt=new Date().toISOString();o.watchBy=(P&&P.user)||'';saveO();
+    toast(o.watch?(o.dl?'اتضافت للمتابعة. '+MSG:'اتضافت للمتابعة. هنفكركم أول ما يتحدد آخر موعد'):'اتشالت من المتابعة');
+    try{R[page]()}catch(e){}}
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;e.stopPropagation();e.preventDefault();toggle(b.dataset.w)},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('[data-w]'))e.stopPropagation()},true);
+  const star=o=>`<button type="button" class="wbtn${isW(o)?' on':''}" data-w="${esc(o.id)}" aria-pressed="${isW(o)}" title="${isW(o)?'بتتابعوها. دوسوا عشان تشيلوها':'تابعوا الفرصة ويوصلكم تذكير قبل آخر موعد'}">${isW(o)?'★':'☆'}<span>${isW(o)?'بتتابعوها':'تابع'}</span></button>`;
+  // الكارت
+  const _oc=oppCard;oppCard=function(o){const h=_oc(o);if(ro())return h;return h.replace('<div class="oc-pills">',`<div class="oc-pills">${star(o)}`)};
+  // صفحة الفرص: فلتر «اللي بتتابعوها»
+  let onlyW=false;
+  const _rd=R.discover;R.discover=function(){_rd.apply(this,arguments);const D=$('discover'),L=$('discList');if(!D||!L)return;
+    const n=wList().length,dq=D.querySelector('.dq');
+    if(dq&&!$('fW')){dq.insertAdjacentHTML('beforeend',`<div class="field wf"><button type="button" class="chip" id="fW" aria-pressed="${onlyW}">★ اللي بتتابعوها (${n})</button></div>`);
+      $('fW').onclick=()=>{onlyW=!onlyW;R.discover()}}
+    if(onlyW){L.querySelectorAll('article.oc').forEach(c=>{if(!isW(OBY(c.dataset.open)))c.remove()});
+      if(!L.querySelector('article.oc'))L.innerHTML='<div class="card empty full">لسه مابتتابعوش أي فرصة مفتوحة بالفلاتر دي. دوسوا ☆ «تابع» على أي فرصة تهمكم.</div>';
+      const h=D.querySelector('.sec-t h3');if(h)h.lastChild.textContent=` الفرص (${L.querySelectorAll('article.oc').length})`}};
+  // التفاصيل: زرار المتابعة فوق الإجراءات السريعة
+  const _det=R.details;R.details=function(){_det.apply(this,arguments);const o=OBY(cur),D=$('details');if(!o||!D||ro())return;
+    const box=[...D.querySelectorAll('.card')].find(c=>c.querySelector('h3')&&c.querySelector('h3').textContent.includes('إجراءات سريعة'));if(!box||box.querySelector('.wdet'))return;
+    box.querySelector('h3').insertAdjacentHTML('afterend',`<div class="wdet"><button type="button" class="btn ${isW(o)?'':'line'} block" data-w="${esc(o.id)}">${isW(o)?'★ بتتابعوها':'☆ تابعوا الفرصة'}</button><small class="muted">${isW(o)?(o.dl?'التذكير هيوصل على إيميل مدير الحساب قبل آخر موعد بأسبوع و3 أيام':'هنفكركم أول ما يتحدد آخر موعد'):'يوصلكم تذكير على إيميل مدير الحساب قبل آخر موعد'}</small></div>`)};
+  // لوحة القيادة: الفرص اللي بتتابعوها
+  const _dash=R.dash;R.dash=function(){_dash.apply(this,arguments);const D=$('dash');if(!D)return;const sec=D.querySelector('.sec-t');if(!sec)return;
+    const L=wList();const rows=L.slice(0,6).map(o=>{const d=o.dl?daysLeft(o.dl):99;return `<button type="button" class="wrow" data-open-w="${esc(o.id)}"><span class="wl ${d<=3?'bad':d<=7?'warn':''}">${left(o)}</span><b>${esc(o.t)}</b><small>${esc(o.d)}${o.dl?' · '+esc(fmtDate(o.dl)):''}</small></button>`}).join('');
+    sec.insertAdjacentHTML('beforebegin',`<div class="card wcard"><div class="wh"><h3>★ فرص بتتابعوها</h3>${L.length>6?`<button class="link" id="wAll">الكل (${L.length}) ←</button>`:''}</div>${rows||`<p class="muted" style="margin:0">دوسوا ☆ «تابع» على أي فرصة، وهنبعت تذكير على إيميل مدير الحساب قبل آخر موعد بأسبوع وقبله بـ 3 أيام.</p>`}</div>`);
+    D.querySelectorAll('[data-open-w]').forEach(b=>b.onclick=()=>go('details',b.dataset.openW));
+    const a=$('wAll');if(a)a.onclick=()=>{onlyW=true;go('discover')}};
+  const st=document.createElement('style');st.textContent=`
+  .wbtn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:2px 10px 2px 8px;font:700 12px inherit;font-family:inherit;cursor:pointer;line-height:1.8}
+  .wbtn:hover{border-color:#e0a100;color:#a86300}.wbtn.on{background:#fff4d6;border-color:#e0a100;color:#8a5a00}
+  .wdet{display:grid;gap:4px;margin-bottom:10px}.wdet small{font-size:12px;text-align:center}
+  .wf{align-self:end}.wf .chip{width:max-content}
+  .wcard .wh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.wcard h3{margin:0}
+  .wrow{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"l t" "l s";gap:0 12px;align-items:center;width:100%;text-align:start;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);padding:10px 2px;font-family:inherit;cursor:pointer}
+  .wrow:first-of-type{border-top:0}.wrow b{grid-area:t;font-size:14.5px}.wrow small{grid-area:s;color:var(--muted);font-size:12.5px}
+  .wl{grid-area:l;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--surface2);white-space:nowrap}.wl.warn{background:#fdf2dc;color:#8a5a00}.wl.bad{background:#fde4e4;color:#b42318}
+  @media (max-width:820px){.wcard{margin-bottom:4px}}`;document.head.appendChild(st);
+  if(typeof MODE!=='undefined'&&MODE==='local'){try{R[page]()}catch(e){}}
 })();
 </script>
