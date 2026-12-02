@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>اطلب عرض سعر منصة الفرص | تنمويين مصر</title>
-<meta name="description" content="اطلب عرض سعر منصة فرص التمويل لجمعيتك ويوصلك فورًا مع امتيازات المنصة.">
+<meta name="description" content="اطلب عرض سعر منصة فرص التمويل لجمعيتك ويوصلك فورا مع امتيازات المنصة.">
 <link rel="icon" href="tanmoyeen_icon_1024.png">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -67,7 +67,7 @@ select{width:100%;padding:12px;border:1px solid #d3dee8;border-radius:12px;font:
       <li>الموازنة حسب شروط المانح ومراجعة جاهزية الطلب</li>
       <li>حساب للجمعية يدخل عليه أكتر من حد بصلاحيات مختلفة</li>
     </ul>
-    <a class="vid" href="https://youtu.be/CHYFHgbMaNo" target="_blank" rel="noopener">🎥 شوف المنصة وهي شغالة فعليًا</a>
+    <a class="vid" href="https://youtu.be/CHYFHgbMaNo" target="_blank" rel="noopener">🎥 شوف المنصة وهي شغالة فعليا</a>
     <form id="f1" novalidate>
       <label for="org">اسم الجمعية</label><input id="org" maxlength="150" autocomplete="organization" required>
       <label for="reg">رقم الإشهار</label><input id="reg" dir="ltr" inputmode="numeric" maxlength="60" placeholder="الرقم بس، من غير السنة" required>
@@ -87,7 +87,7 @@ select{width:100%;padding:12px;border:1px solid #d3dee8;border-radius:12px;font:
     <h1 id="d-t" style="text-align:center"></h1>
     <p id="d-p" style="text-align:center"></p>
     <a class="btn hide" id="d-go" style="text-decoration:none;text-align:center">افتح عرض السعر</a>
-    <a class="vid" href="https://youtu.be/CHYFHgbMaNo" target="_blank" rel="noopener">🎥 شوف المنصة وهي شغالة فعليًا</a>
+    <a class="vid" href="https://youtu.be/CHYFHgbMaNo" target="_blank" rel="noopener">🎥 شوف المنصة وهي شغالة فعليا</a>
     <a class="wa hide" id="wa" target="_blank" rel="noopener">💬 عندك سؤال؟ كلمنا على واتساب</a>
   </div>
 </div>
@@ -123,7 +123,7 @@ $('f1').onsubmit=async e=>{e.preventDefault();$('m1').className='msg';
   try{const r=await fetch(URL_T,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});let j={};try{j=await r.json()}catch(x){}
     if(!r.ok)throw new Error(j.error||'حصلت مشكلة، جرب تاني');
     if(j.state==='subscribed')return done('✅','جمعيتكم مشتركة بالفعل',j.msg+'<br><br><a href="./" style="color:var(--pri);font-weight:800">ادخل المنصة</a>','',j.wa);
-    if(j.url){done('🎉','عرض السعر جاهز'+(j.no?' ('+j.no+')':''),'بعتنا نسخة من العرض على <b dir="ltr">'+d.email+'</b> كمان. لو ما لقيتهوش، بص في Spam.<br>تقدروا توافقوا على العرض من نفس الصفحة.',j.url,j.wa);
+    if(j.url){done('🎉','عرض السعر جاهز'+(j.no?' ('+j.no+')':''),(j.mailed===false?'':'بعتنا نسخة من العرض على <b dir="ltr">'+d.email+'</b> كمان. لو ما لقيتهوش، بص في Spam.<br>')+'تقدروا توافقوا على العرض من نفس الصفحة.',j.url,j.wa);
       setTimeout(()=>{location.href=j.url},2500);return}
     done('✅','طلبك وصلنا','هنبعتلكم عرض السعر على <b dir="ltr">'+d.email+'</b> في أقرب وقت، وهنتواصل معاكم على الموبايل.','',j.wa)}
   catch(x){msg(x.message||'حصلت مشكلة، جرب تاني')}
