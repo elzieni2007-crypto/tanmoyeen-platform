@@ -69,6 +69,7 @@ input{width:100%;padding:12px;border:1px solid #d3dee8;border-radius:12px;font:i
       <button class="btn" id="b1">دوّر على حجز جمعيتي</button>
     </form>
     <div class="msg" id="m1"></div>
+    <a class="btn hide" id="offer1" href="offer.html" style="text-decoration:none;text-align:center;background:var(--acc)">📄 اطلب عرض سعر لجمعيتك (بيوصلك فورًا)</a>
     <a class="wa hide" id="wa1" target="_blank" rel="noopener">💬 مش لاقي حجزك؟ كلمنا على واتساب</a>
     <p style="margin:14px 0 0;font-size:13px;text-align:center">لسه ما حجزتش؟ <a href="https://elzieni2007-crypto.github.io/tanmoyeen-masr/?form=funding" style="color:var(--pri);font-weight:700">سجّل بيانات جمعيتك الأول</a></p>
   </div>
@@ -113,19 +114,19 @@ if(window.TM_EMU)auth.useEmulator(TM_EMU.auth);
 const URL_T=(window.TM_EMU&&TM_EMU.trial)||'https://us-central1-tanmoyeen-masr26.cloudfunctions.net/fptrial';
 const PORTAL='https://elzieni2007-crypto.github.io/tanmoyeen-platform/';
 const $=id=>document.getElementById(id);
-let WA='',UNTIL='',LK=null;
+let WA='',UNTIL='',LK=null,OPEN=true;
 const fmt=d=>d?new Date(d+'T12:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'';
 function msg(id,t,ok){const m=$(id);m.textContent=t;m.className='msg '+(ok?'ok':'err')}
 function clr(id){$(id).className='msg';$(id).textContent=''}
 function wa(id,extra){const a=$(id);if(!WA){a.classList.add('hide');return}
-  const t='السلام عليكم، عايز أفعّل الحساب التجريبي لمنصة الفرص.'+(LK&&LK.orgName?'\nالجمعية: '+LK.orgName:'')+'\nالموبايل اللي حجزت بيه: '+$('phone').value.trim()+'\nرقم الإشهار: '+$('reg').value.trim()+(extra?'\n'+extra:'');
+  const t=(OPEN?'السلام عليكم، عايز أفعّل الحساب التجريبي لمنصة الفرص.':'السلام عليكم، عايز أعرف تفاصيل الاشتراك في منصة الفرص وعرض سعر لجمعيتي.')+(LK&&LK.orgName?'\nالجمعية: '+LK.orgName:'')+'\nالموبايل اللي حجزت بيه: '+$('phone').value.trim()+'\nرقم الإشهار: '+$('reg').value.trim()+(extra?'\n'+extra:'');
   a.href='https://wa.me/'+WA+'?text='+encodeURIComponent(t);a.classList.remove('hide')}
 function step(n){['s1','s2','s3'].forEach((x,i)=>$(x).classList.toggle('hide',i!==n-1));window.scrollTo(0,0)}
 async function call(body){const r=await fetch(URL_T,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   let j={};try{j=await r.json()}catch(e){}if(j.wa)WA=j.wa;if(!r.ok)throw Object.assign(new Error(j.error||'حصلت مشكلة، جرب تاني'),{j});return j}
-call({action:'cfg'}).then(c=>{WA=c.wa||'';UNTIL=c.until||'';
+call({action:'cfg'}).then(c=>{WA=c.wa||'';UNTIL=c.until||'';OPEN=!!c.open;
   if(c.open)$('intro').textContent='لو جمعيتك حجزت على المنصة، فعّل حساب تجريبي بنفسك في دقيقة. التجربة مجانية لحد '+fmt(UNTIL)+'.';
-  else{$('intro').textContent='الفترة التجريبية خلصت. لو جمعيتك مشتركة ادخل من صفحة الدخول، ولو عايز تشترك كلمنا على واتساب.';$('b1').disabled=true;wa('wa1')}}).catch(()=>{});
+  else{$('intro').textContent='الفترة التجريبية خلصت. لو جمعيتك مشتركة ادخل من صفحة الدخول، ولو عايز تشترك اطلب عرض سعر ويوصلك على طول.';$('b1').disabled=true;$('offer1').classList.remove('hide');wa('wa1')}}).catch(()=>{});
 
 // أخطاء الكتابة الشائعة في الإيميل
 const DOM={'gmail.com':['gmail.co','gmail.con','gmail.cm','gmal.com','gmai.com','gamil.com','gmial.com','gmaill.com','gimail.com','gmail.om','g.mail.com','gmail.comm','gmail.cpm','gmail.coom'],
@@ -143,7 +144,7 @@ $('f1').onsubmit=async e=>{e.preventDefault();clr('m1');const p=$('phone').value
     if(LK.state==='eligible'||LK.state==='trial'){$('o-name').textContent=LK.orgName;$('o-mail').textContent=LK.email||'مش مكتوب';
       if(LK.state==='trial'){$('b2').textContent='ابعت رابط كلمة المرور تاني';msg('m2','الحساب التجريبي متفعّل بالفعل لحد '+fmt(LK.until)+'. اكتب نفس الإيميل علشان نبعتلك رابط كلمة المرور تاني.',true)}else{clr('m2');$('b2').textContent='فعّل الحساب التجريبي'}
       wa('wa2');step(2);$('em').focus()}
-    else{msg('m1',LK.msg||'مش متاح');wa('wa1')}}
+    else{msg('m1',LK.msg||'مش متاح');if(['closed','ended','expired'].includes(LK.state))$('offer1').classList.remove('hide');wa('wa1')}}
   catch(x){msg('m1',x.message);wa('wa1')}
   finally{b.disabled=false;b.textContent='دوّر على حجز جمعيتي'}};
 $('back').onclick=()=>step(1);
