@@ -8,6 +8,7 @@ const {FieldValue,Timestamp}=require('firebase-admin/firestore');
 admin.initializeApp();
 const db=admin.firestore();
 const KEY=defineSecret('ANTHROPIC_API_KEY');
+const MAIL_PW=defineSecret('GMAIL_APP_PASSWORD');
 
 const ADMIN_EMAIL='elzieni2007@gmail.com';
 const ORIGINS=['https://elzieni2007-crypto.github.io'];
@@ -155,8 +156,12 @@ async function quoteFor(orgId,o,email){
   if(!w){const q=await db.collection('funding_waitlist').where('orgId','==',orgId).limit(1).get();if(!q.empty)w={id:q.docs[0].id,...q.docs[0].data()}}
   await db.doc('orgs/'+orgId).set({quoteReq:{count:FieldValue.increment(1),last:now,by:String(email||'').slice(0,120)},
     hot:{count:FieldValue.increment(1),last:now,feature:'طلب عرض السعر',by:String(email||'').slice(0,120)}},{merge:true});
+  return quoteFromBooking(w,o)}
+// عرض السعر لحجز معين: لو عليه عرض ساري بيرجعه، ولو مفيش بيعمل عرض جديد من العرض الافتراضي
+async function quoteFromBooking(w,o){
+  o=o||{};const now=FieldValue.serverTimestamp();
   if(w&&w.quoteToken){const p=await db.doc('quote_public/'+w.quoteToken).get();
-    if(p.exists&&p.data().status!=='void'){await db.doc('funding_waitlist/'+w.id).update({quoteRequestedAt:now});return {url:QUOTE_URL+w.quoteToken,no:p.data().no||'',existing:true}}}
+    if(p.exists&&!['void','cancelled'].includes(p.data().status)){await db.doc('funding_waitlist/'+w.id).update({quoteRequestedAt:now});return {url:QUOTE_URL+w.quoteToken,no:p.data().no||'',existing:true}}}
   const tpl=await quoteTemplate();
   if(!w||!tpl){if(w)await db.doc('funding_waitlist/'+w.id).update({quoteRequestedAt:now});return {pending:true}}
   // رقم العرض: سلسلة خاصة بالعروض التلقائية (W) علشان ماتتلخبطش مع ترقيم لوحة الأدمن
@@ -263,7 +268,7 @@ const maskMail=e=>{const [a,b]=String(e||'').split('@');if(!b)return '';return a
 const okMail=e=>/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
 let _wl=null,_wlAt=0;
 async function waitlist(force){if(!force&&_wl&&Date.now()-_wlAt<60e3)return _wl;const q=await db.collection('funding_waitlist').get();_wl=q.docs.map(d=>Object.assign({id:d.id},d.data()));_wlAt=Date.now();return _wl}
-async function rateOk(req,max){const ip=String(req.get('x-forwarded-for')||req.ip||'').split(',')[0].trim();const id=require('crypto').createHash('sha256').update('fpt'+ip).digest('hex').slice(0,32);
+async function rateOk(req,max,key){const ip=String(req.get('x-forwarded-for')||req.ip||'').split(',')[0].trim();const id=require('crypto').createHash('sha256').update((key||'fpt')+ip).digest('hex').slice(0,32);
   const ref=db.doc('fp_rl/'+id),d=(await ref.get()).data()||{},hr=Math.floor(Date.now()/3600e3);const n=d.hr===hr?(+d.n||0):0;
   if(n>=max)return false;await ref.set({hr,n:n+1},{merge:false});return true}
 // الحجز اللي بيطابق الموبايل ورقم الإشهار (لو أكتر من حجز، الأولوية للي عليه حساب، وبعدين الأحدث)
@@ -276,16 +281,70 @@ async function orgFor(w){if(w.orgId){const o=await db.doc('orgs/'+w.orgId).get()
   const m=q.docs.find(d=>{const x=d.data();return (P&&normPhone(x.phone)===P&&G&&regMatch(x.regNumber,w.regNumber))});return m?{id:m.id,...m.data()}:null}
 function stateOf(o,cfg){if(!o)return (cfg.open&&cfg.end>new Date())?'eligible':'closed';
   const ok=orgOk(o);if(isTrial(o))return ok?'trial':'ended';return ok?'subscribed':'expired'}
-const STATE_MSG={closed:'الفترة التجريبية خلصت. كلمنا على واتساب علشان تشترك',subscribed:'جمعيتكم مشتركة بالفعل. ادخلوا من صفحة الدخول بالإيميل وكلمة المرور',
-  expired:'اشتراك جمعيتكم منتهي. كلمنا على واتساب علشان نجدده',ended:'الفترة التجريبية لجمعيتكم خلصت. كلمنا على واتساب علشان تشتركوا وتكملوا'};
+const STATE_MSG={closed:'الفترة التجريبية خلصت. علشان تشترك، اطلب عرض سعر لجمعيتك من الزرار اللي تحت',subscribed:'جمعيتكم مشتركة بالفعل. ادخلوا من صفحة الدخول بالإيميل وكلمة المرور',
+  expired:'اشتراك جمعيتكم منتهي. كلمنا على واتساب علشان نجدده',ended:'الفترة التجريبية لجمعيتكم خلصت. علشان تشتركوا وتكملوا، اطلبوا عرض سعر من الزرار اللي تحت'};
 
-exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.FP_EXTRA_ORIGIN?[process.env.FP_EXTRA_ORIGIN]:[]),maxInstances:5},async(req,res)=>{
+// ===== طلب عرض سعر مباشر (offer.html) =====
+// أي جمعية تكتب بياناتها، فبنلاقي حجزها (بالموبايل ورقم الإشهار) أو نعمل حجز جديد، ونطلعلها عرض السعر على طول،
+// ونبعت الرابط على إيميلها، ونبعت للأدمن إيميل فيه البيانات ورابط واتساب للمتابعة.
+const QR_GOVS=['القاهرة','الإسكندرية','الجيزة','القليوبية','الشرقية','الدقهلية','البحيرة','الغربية','المنوفية','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','شمال سيناء','جنوب سيناء','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح'];
+const clip=(x,n)=>String(x==null?'':x).replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
+async function mailSafe(to,subject,html){try{const pw=(MAIL_PW.value()||'').replace(/\s+/g,'');if(!pw||!to)return false;
+  const tx=require('nodemailer').createTransport({service:'gmail',auth:{user:ADMIN_EMAIL,pass:pw}});
+  await tx.sendMail({from:{name:'منصة الفرص – تنمويين مصر',address:ADMIN_EMAIL},to,replyTo:ADMIN_EMAIL,subject,html});return true}catch(e){console.error('mail',e.message);return false}}
+// حد يومي لإيميلات عرض السعر (علشان لو حد استغل الفورم، حساب Gmail مايتوقفش وتذكيرات الفرص تفضل شغالة)
+const QUOTE_MAIL_DAY=80;
+async function mailBudget(){const ref=db.doc('fp_meta/quoteMail'),day=cairoDay();
+  return db.runTransaction(async tx=>{const d=(await tx.get(ref)).data()||{};const n=d.day===day?(+d.n||0):0;if(n>=QUOTE_MAIL_DAY)return false;tx.set(ref,{day,n:n+1});return true}).catch(()=>false)}
+const mailWrap=(title,body)=>`<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f3f6fa;font-family:Tahoma,Arial,sans-serif;direction:rtl"><div style="max-width:600px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border:1px solid #dde5ef;border-radius:14px;overflow:hidden"><div style="background:#1a3a6e;color:#fff;padding:18px 20px"><div style="font-size:13px;opacity:.85">منصة الفرص – تنمويين مصر</div><div style="font-size:19px;font-weight:700;margin-top:4px">${escH(title)}</div></div><div style="padding:18px 20px;color:#132238;font-size:15px;line-height:1.9">${body}</div></div></div></body></html>`;
+async function quoteRequest(b,cfg){
+  const orgName=clip(b.orgName,150),contactName=clip(b.contactName,120),gov=clip(b.gov,40),reg=clip(b.reg,60),email=clip(b.email,120).toLowerCase();
+  const phone=enDig(b.phone).replace(/\D/g,'');
+  if(orgName.length<3)throw Object.assign(new Error('اكتب اسم الجمعية'),{code:400});
+  if(!reg)throw Object.assign(new Error('اكتب رقم الإشهار'),{code:400});
+  if(!QR_GOVS.includes(gov))throw Object.assign(new Error('اختار المحافظة'),{code:400});
+  if(!/^01[0125]\d{8}$/.test(phone))throw Object.assign(new Error('رقم الموبايل لازم يبقى 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015'),{code:400});
+  if(contactName.length<3)throw Object.assign(new Error('اكتب اسم المسؤول'),{code:400});
+  if(!okMail(email))throw Object.assign(new Error('الإيميل مكتوب غلط'),{code:400});
+  if(b.consent!==true)throw Object.assign(new Error('لازم توافق على التواصل معاك'),{code:400});
+  let w=await findBooking(phone,reg,true),isNew=false;
+  // نفس الإيميل طلب العرض خلال آخر 12 ساعة: بنرجعله العرض في الصفحة من غير ما نبعت إيميلات تاني
+  const prevQ=w&&w.quoteForm,recent=!!(prevQ&&prevQ.email===email&&prevQ.at&&prevQ.at.toMillis&&Date.now()-prevQ.at.toMillis()<12*3600e3);
+  if(w){const o=await orgFor(w),st=stateOf(o,cfg);
+    if(st==='subscribed')return {state:'subscribed',msg:'جمعيتكم مشتركة بالفعل في المنصة. ادخلوا بالإيميل وكلمة المرور، ولو محتاجين مساعدة كلمونا على واتساب.',wa:cfg.wa}}
+  else{const ref=db.collection('funding_waitlist').doc();
+    w={id:ref.id,orgName,regNumber:reg,gov,phone,orgEmail:'',contactName,contactEmail:email,requests:'',notes:'',consent:true,status:'pending',source:'quote_form'};
+    const doc=Object.assign({},w,{timestamp:FieldValue.serverTimestamp()});delete doc.id;
+    await ref.set(doc);_wl=null;isNew=true}
+  // اللي اتكتب في الفورم هو الأحدث للتواصل، من غير ما نمسح بيانات الحجز القديمة
+  const up={quoteForm:{orgName,contactName,gov,phone,email,at:FieldValue.serverTimestamp()},quoteRequestedAt:FieldValue.serverTimestamp()};
+  if(!w.contactEmail)up.contactEmail=email;if(!w.contactName)up.contactName=contactName;
+  await db.doc('funding_waitlist/'+w.id).update(up);
+  // العرض نفسه بيتكتب ببيانات اللي طلبه دلوقتي (الاسم والإيميل والموبايل)
+  w=Object.assign({},w,{contactEmail:email,contactName,phone});
+  const r=await quoteFromBooking(w,{name:w.orgName||orgName,contactName:w.contactName,email,phone});
+  const waTxt='السلام عليكم أستاذ/ة '+contactName+'، معاك فريق منصة الفرص من تنمويين مصر بخصوص عرض السعر'+(r.no?' رقم '+r.no:'')+' لجمعية '+orgName+'. لو عندكم أي استفسار احنا موجودين.';
+  const rows=[['الجمعية',orgName],['رقم الإشهار',reg],['المحافظة',gov],['المسؤول',contactName],['الموبايل',phone],['الإيميل',email],['العرض',r.no||(r.pending?'مستني تجهيز يدوي':'')],['الحالة',isNew?'حجز جديد من فورم عرض السعر':(r.existing?'كان عليه عرض قبل كده واتبعتله تاني':'حجز قديم واتعمله عرض')]];
+  const canMail=!recent&&await mailBudget();
+  if(canMail)await mailSafe(ADMIN_EMAIL,'📄 طلب عرض سعر جديد – '+orgName,mailWrap('طلب عرض سعر جديد',
+    '<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr><td style="padding:6px 0;color:#5b6b80;width:110px">'+escH(x[0])+'</td><td style="padding:6px 0;font-weight:700">'+escH(x[1])+'</td></tr>').join('')+'</table>'+
+    (r.url?'<p><a href="'+escH(r.url)+'">افتح العرض اللي وصل للجمعية</a></p>':'<p style="color:#b42318">مفيش عرض افتراضي متحدد في الأدمن، فالجمعية مستنية العرض منك.</p>')+
+    '<p><a href="https://wa.me/2'+escH(phone)+'?text='+encodeURIComponent(waTxt)+'" style="display:inline-block;background:#127a45;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:700">💬 تابع معاهم على واتساب</a></p>'));
+  if(r.url&&canMail)await mailSafe(email,'عرض سعر منصة الفرص لجمعية '+orgName+(r.no?' – '+r.no:''),mailWrap('عرض سعر منصة الفرص',
+    'أهلا '+escH(contactName)+'،<br>شكرا لاهتمامكم بمنصة الفرص من تنمويين مصر. عرض السعر الخاص بجمعية <b>'+escH(orgName)+'</b> جاهز، وفيه امتيازات المنصة والأسعار وبيانات التحويل، وتقدروا توافقوا عليه من نفس الصفحة:'+
+    '<p style="margin:18px 0"><a href="'+escH(r.url)+'" style="display:inline-block;background:#1a3a6e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">افتح عرض السعر</a></p>'+
+    '<p>🎥 شوفوا المنصة وهي شغالة فعليا: <a href="https://youtu.be/CHYFHgbMaNo">https://youtu.be/CHYFHgbMaNo</a></p>'+
+    '<p style="color:#5b6b80;font-size:13px">إحنا مش الجهة المانحة ومش بنضمن الحصول على التمويل، دورنا نسهّل عليكم الوصول للفرصة المناسبة وتقديم طلب قوي. لو عندكم أي سؤال، ردوا على الإيميل ده'+(cfg.wa?' أو كلمونا على واتساب: <a href="https://wa.me/'+escH(cfg.wa)+'">'+escH(cfg.wa.replace(/^20/,'0'))+'</a>':'')+'.</p>'));
+  return r.url?{ok:true,url:r.url,no:r.no||'',existing:!!r.existing,mailed:canMail,wa:cfg.wa}:{ok:true,pending:true,wa:cfg.wa}}
+
+exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.FP_EXTRA_ORIGIN?[process.env.FP_EXTRA_ORIGIN]:[]),maxInstances:5,secrets:[MAIL_PW]},async(req,res)=>{
   if(req.method!=='POST')return bad(res,405,'POST only');
   const b=req.body||{},action=b.action;
   try{
     const cfg=await trialCfg();
     if(action==='cfg')return res.json({open:cfg.open&&cfg.end>new Date(),until:cfg.until,wa:cfg.wa});
     if(!await rateOk(req,30))return bad(res,429,'محاولات كتير. جرب كمان ساعة، أو كلمنا على واتساب');
+    if(action==='quote'){if(!await rateOk(req,4,'fpq'))return bad(res,429,'طلبت عروض كتير من نفس الجهاز. جرب بعد ساعة، أو كلمنا على واتساب');return res.json(await quoteRequest(b,cfg))}
     const w=await findBooking(b.phone,b.reg,action==='activate');
     if(!w)return res.status(404).json({error:'مش لاقيين حجز بالموبايل ورقم الإشهار دول. اتأكد إنهم نفس اللي حجزت بيهم، أو كلمنا على واتساب',wa:cfg.wa});
     const o=await orgFor(w),st=stateOf(o,cfg);
@@ -313,7 +372,7 @@ exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.
     bt.update(db.doc('funding_waitlist/'+w.id),Object.assign({orgId:oRef.id,trialOrg:oRef.id,trialAt:now,contactEmail:email},old&&old!==email?{contactEmailOld:old}:{}));
     await bt.commit();_wl=null;
     return res.json({ok:true,state:'trial',existed,until:cfg.until})}
-  catch(e){console.error('fptrial',e);return bad(res,500,'حصلت مشكلة. جرب تاني، أو كلمنا على واتساب')}
+  catch(e){if(e&&e.code===400)return bad(res,400,e.message);console.error('fptrial',e);return bad(res,500,'حصلت مشكلة. جرب تاني، أو كلمنا على واتساب')}
 });
 
 // ---------- تذكير الفرص المتابَعة (fpremind) ----------
@@ -321,7 +380,6 @@ exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.
 // ونبعت إيميل واحد لمدير الحساب (إيميل الجمعية الأساسي) لما يفضل أسبوع على آخر موعد، وتاني لما يفضل 3 أيام.
 // الإرسال من Gmail الأدمن بكلمة مرور تطبيقات محفوظة في Secret Manager باسم GMAIL_APP_PASSWORD.
 const {onSchedule}=require('firebase-functions/v2/scheduler');
-const MAIL_PW=defineSecret('GMAIL_APP_PASSWORD');
 const APP_URL='https://elzieni2007-crypto.github.io/tanmoyeen-platform/app.html';
 const decJ=s=>{if(!s||!s.exists)return undefined;const x=s.data();if(x&&typeof x.j==='string'){try{return JSON.parse(x.j)}catch(e){return undefined}}return x};
 const escH=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
