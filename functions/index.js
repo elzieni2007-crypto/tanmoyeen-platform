@@ -137,6 +137,26 @@ const caller=async req=>{const h=req.get('Authorization')||'';const m=h.match(/^
   try{return await admin.auth().verifyIdToken(m[1])}catch(e){throw [401,'انتهت جلسة الدخول. سجل دخول تاني']}};
 const orgOk=o=>{const u=o&&o.paidUntil&&o.paidUntil.toDate?o.paidUntil.toDate():null;return !!o&&o.status==='active'&&!!u&&u>new Date()};
 const rndPw=()=>require('crypto').randomBytes(24).toString('base64url')+'Aa1!';
+// ===== رابط كلمة المرور من إيميل المنصة (Gmail) =====
+// إيميل Firebase الافتراضي (noreply@…firebaseapp.com) بيروح Spam كتير، وسيرفرات دومينات الجمعيات (زي info@جمعية.com) بتحجبه.
+// فبنعمل الرابط هنا ونبعته من إيميل المنصة. لو الإرسال فشل بنرجع mailed:false والصفحة تبعت بطريقة Firebase القديمة.
+const PORTAL_URL='https://elzieni2007-crypto.github.io/tanmoyeen-platform/';
+async function pwLink(email){const link=await admin.auth().generatePasswordResetLink(email,{url:PORTAL_URL});
+  return /[?&]lang=/.test(link)?link.replace(/([?&])lang=[^&]*/,'$1lang=ar'):link+'&lang=ar'}
+const pwBtn=(href,t)=>'<p style="margin:20px 0"><a href="'+escH(href)+'" style="display:inline-block;background:#1a3a6e;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:700">'+escH(t)+'</a></p>';
+const PW_FOOT='<p style="color:#5b6b80;font-size:13px;border-top:1px solid #e6edf5;padding-top:12px;margin-top:18px">منصة الفرص أداة مساعدة من تنمويين مصر لمتابعة فرص التمويل وتجهيز طلبات التقديم. تنمويين مصر مش جهة مانحة. لو عندك سؤال رد على الإيميل ده.</p>';
+// kind: new = حساب جديد | reset = تغيير كلمة المرور | added = حساب موجود اتضاف لفريق جمعية (من غير رابط)
+async function pwMail(email,{kind='new',name='',org=''}={}){
+  try{const hi='<p>'+(name?'أهلا '+escH(name)+'،':'أهلا،')+'</p>',on=org?' «'+escH(org)+'»':'';
+    const login='<p style="color:#5b6b80;font-size:13px">إيميل الدخول: <span dir="ltr">'+escH(email)+'</span><br>رابط المنصة: <a href="'+PORTAL_URL+'">'+PORTAL_URL+'</a></p>';
+    if(kind==='added')return await mailSafe(email,'منصة الفرص – تنمويين مصر | اتضفت لفريق'+(org?' '+org:' الجمعية'),mailWrap('اتضفت لفريق الجمعية',
+      hi+'<p>اتضفت لفريق'+on+' على منصة الفرص. الإيميل ده عليه حساب على تنمويين مصر بالفعل، فادخل بنفس كلمة المرور بتاعتك. لو ناسيها دوس «نسيت كلمة المرور» في صفحة الدخول.</p>'+pwBtn(PORTAL_URL,'ادخل المنصة')+login+PW_FOOT));
+    const link=await pwLink(email),isNew=kind==='new';
+    return await mailSafe(email,'منصة الفرص – تنمويين مصر | '+(isNew?'حدد كلمة المرور لحسابك':'رابط تغيير كلمة المرور'),mailWrap(isNew?'أهلا بيك في منصة الفرص':'تغيير كلمة المرور',
+      hi+'<p>'+(isNew?'اتعملك حساب على منصة الفرص'+(org?' ضمن فريق'+on:'')+'. علشان تبدأ، حدد كلمة المرور بتاعتك من الزرار ده:':'وصلنا طلب لتغيير كلمة المرور لحسابك على منصة الفرص. حدد كلمة مرور جديدة من الزرار ده:')+'</p>'+
+      pwBtn(link,isNew?'حدد كلمة المرور':'غيّر كلمة المرور')+
+      '<p style="color:#5b6b80;font-size:13px">الرابط بيشتغل مرة واحدة ولمدة ساعة تقريبا. لو انتهى، اطلب رابط جديد من «نسيت كلمة المرور» في صفحة الدخول.'+(isNew?'':' لو ماطلبتش تغيير كلمة المرور، تجاهل الإيميل ده.')+'</p>'+login+PW_FOOT))}
+  catch(e){console.error('pwMail',e.message||e);return false}}
 
 // ===== عرض السعر للحساب التجريبي =====
 // بيستخدم نفس نظام عروض الأسعار في لوحة الأدمن: quote_public/{token} + funding_waitlist.quote/quoteToken، ورابط الموافقة quote.html?k=
@@ -180,7 +200,7 @@ async function quoteFromBooking(w,o){
   await db.doc('quote_public/'+tok).set(pub);await db.doc('funding_waitlist/'+w.id).update(up);
   return {url:QUOTE_URL+tok,no,created:true}}
 
-exports.fpteam=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.FP_EXTRA_ORIGIN?[process.env.FP_EXTRA_ORIGIN]:[]),maxInstances:10},async(req,res)=>{
+exports.fpteam=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.FP_EXTRA_ORIGIN?[process.env.FP_EXTRA_ORIGIN]:[]),maxInstances:10,secrets:[MAIL_PW]},async(req,res)=>{
   if(req.method!=='POST')return bad(res,405,'POST only');
   let t;try{t=await caller(req)}catch(e){return bad(res,e[0],e[1])}
   const isAdm=t.email===ADMIN_EMAIL,b=req.body||{},action=b.action;
@@ -239,7 +259,33 @@ exports.fpteam=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.F
       bt.set(uRef,Object.assign({orgs:FieldValue.arrayUnion(orgId)},keepCur?{}:{orgId}),{merge:true});
       if(role==='owner')bt.update(oRef,{ownerUid:user.uid,email,updatedAt:now});
       await bt.commit();
-      return res.json({ok:true,uid:user.uid,existed})}
+      // الإيميل من إيميل المنصة: حساب جديد = رابط كلمة المرور، حساب موجود = إشعار إنه اتضاف
+      const mailed=await pwMail(email,{kind:existed?'added':'new',name,org:od.name||''});
+      return res.json({ok:true,uid:user.uid,existed,mailed})}
+    if(action==='invite'){// إعادة إرسال رابط كلمة المرور لعضو في الفريق: للأدمن أو لمدير حساب الجمعية
+      const orgId=String(b.orgId||''),email=String(b.email||'').trim().toLowerCase();if(!email)return bad(res,400,'الإيميل ناقص');
+      if(!isAdm){if(!orgId)return bad(res,400,'الجمعية ناقصة');const me=(await db.doc('orgs/'+orgId+'/members/'+t.uid).get()).data()||{};
+        if(me.role!=='owner'||me.status!=='active')return bad(res,403,'ده لمدير حساب الجمعية بس');
+        if(!await rateOk(req,20,'fpinv'))return bad(res,429,'طلبات كتير. جرب كمان ساعة')}
+      let u;try{u=await admin.auth().getUserByEmail(email)}catch(e){if(e.code==='auth/user-not-found')return bad(res,404,'مفيش حساب بالإيميل ده');throw e}
+      let org='',nm=u.displayName||'';
+      if(orgId){const [o,m]=await Promise.all([db.doc('orgs/'+orgId).get(),db.doc('orgs/'+orgId+'/members/'+u.uid).get()]);
+        if(!m.exists&&!isAdm)return bad(res,403,'الشخص ده مش في فريق جمعيتك');org=(o.data()||{}).name||'';nm=(m.data()||{}).name||nm}
+      return res.json({ok:true,mailed:await pwMail(email,{kind:'reset',name:nm,org})})}
+    if(action==='remove'){// حذف عضو موقوف من فريق الجمعية (الحساب نفسه على تنمويين مصر بيفضل زي ما هو)
+      const orgId=String(b.orgId||''),uid=String(b.uid||'');if(!orgId||!uid)return bad(res,400,'بيانات ناقصة');
+      const oRef=db.doc('orgs/'+orgId),mRef=oRef.collection('members').doc(uid);const [o,m]=await Promise.all([oRef.get(),mRef.get()]);
+      if(!o.exists||!m.exists)return bad(res,404,'العضو ده مش موجود في الفريق');
+      if(!isAdm){const me=(await oRef.collection('members').doc(t.uid).get()).data()||{};
+        if(me.role!=='owner'||me.status!=='active')return bad(res,403,'حذف الزملاء لمدير حساب الجمعية بس')}
+      const md=m.data();
+      if(md.role==='owner'||o.data().ownerUid===uid)return bad(res,409,'مدير الحساب ماينفعش يتحذف');
+      if(md.status==='active')return bad(res,409,'وقّف العضو الأول، وبعدين احذفه');
+      const uRef=db.doc('users/'+uid),ud=(await uRef.get()).data()||{},rest=(ud.orgs||[]).filter(x=>x!==orgId);
+      const bt=db.batch();bt.delete(mRef);
+      if((ud.orgs||[]).includes(orgId)||ud.orgId===orgId){const up={orgs:FieldValue.arrayRemove(orgId)};if(ud.orgId===orgId)up.orgId=rest[0]||FieldValue.delete();bt.set(uRef,up,{merge:true})}
+      bt.set(oRef.collection('log').doc(),{action:'member_removed',email:md.email||'',by:t.email||'',at:FieldValue.serverTimestamp()});
+      await bt.commit();return res.json({ok:true})}
     return bad(res,400,'طلب غير معروف')}
   catch(e){console.error('fpteam',e);return bad(res,500,'حصلت مشكلة: '+(e.message||e))}
 });
@@ -344,6 +390,13 @@ exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.
     const cfg=await trialCfg();
     if(action==='cfg')return res.json({open:cfg.open&&cfg.end>new Date(),until:cfg.until,wa:cfg.wa});
     if(!await rateOk(req,30))return bad(res,429,'محاولات كتير. جرب كمان ساعة، أو كلمنا على واتساب');
+    if(action==='pwreset'){// «نسيت كلمة المرور» من صفحة الدخول: الرابط من إيميل المنصة لأعضاء الجمعيات
+      if(!await rateOk(req,5,'fppw'))return bad(res,429,'محاولات كتير. جرب كمان ساعة');
+      const email=String(b.email||'').trim().toLowerCase();if(!okMail(email))return bad(res,400,'الإيميل مكتوب غلط');
+      let u=null;try{u=await admin.auth().getUserByEmail(email)}catch(e){if(e.code!=='auth/user-not-found')throw e}
+      // نفس الرد سواء الإيميل مسجل أو لأ. mailed:false بس لو الإرسال فشل لحساب موجود، فالصفحة تبعت بطريقة Firebase
+      if(!u)return res.json({ok:true,mailed:true});
+      return res.json({ok:true,mailed:await pwMail(email,{kind:'reset',name:u.displayName||''})})}
     if(action==='quote'){if(!await rateOk(req,4,'fpq'))return bad(res,429,'طلبت عروض كتير من نفس الجهاز. جرب بعد ساعة، أو كلمنا على واتساب');return res.json(await quoteRequest(b,cfg))}
     const w=await findBooking(b.phone,b.reg,action==='activate');
     if(!w)return res.status(404).json({error:'مش لاقيين حجز بالموبايل ورقم الإشهار دول. اتأكد إنهم نفس اللي حجزت بيهم، أو كلمنا على واتساب',wa:cfg.wa});
@@ -353,7 +406,7 @@ exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.
     const email=String(b.email||'').trim().toLowerCase();if(!okMail(email))return bad(res,400,'الإيميل مكتوب غلط');
     if(st==='trial'){// الحساب متفعّل: نبعت رابط كلمة المرور تاني بس لو نفس الإيميل
       if(String(o.email||'').toLowerCase()!==email)return res.status(409).json({error:'الحساب التجريبي متفعّل بالفعل على إيميل تاني ('+maskMail(o.email)+'). لو عايز تغيره كلمنا على واتساب',wa:cfg.wa});
-      return res.json({ok:true,state:'trial',again:true,until:cfg.until})}
+      return res.json({ok:true,state:'trial',again:true,until:cfg.until,mailed:await pwMail(email,{kind:'reset',name:o.contactName||'',org:o.name||''})})}
     if(st!=='eligible')return res.status(409).json({error:STATE_MSG[st],state:st,wa:cfg.wa});
     // حساب تجريبي جديد بمستخدم واحد
     const name=String(w.contactName||'').slice(0,120),now=FieldValue.serverTimestamp(),old=String(w.contactEmail||'').trim().toLowerCase();
@@ -371,7 +424,8 @@ exports.fptrial=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.
     bt.update(oRef,{ownerUid:user.uid});
     bt.update(db.doc('funding_waitlist/'+w.id),Object.assign({orgId:oRef.id,trialOrg:oRef.id,trialAt:now,contactEmail:email},old&&old!==email?{contactEmailOld:old}:{}));
     await bt.commit();_wl=null;
-    return res.json({ok:true,state:'trial',existed,until:cfg.until})}
+    const mailed=existed?false:await pwMail(email,{kind:'new',name,org:String(w.orgName||'')});
+    return res.json({ok:true,state:'trial',existed,until:cfg.until,mailed})}
   catch(e){if(e&&e.code===400)return bad(res,400,e.message);console.error('fptrial',e);return bad(res,500,'حصلت مشكلة. جرب تاني، أو كلمنا على واتساب')}
 });
 

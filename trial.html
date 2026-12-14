@@ -155,7 +155,7 @@ $('f2').onsubmit=async e=>{e.preventDefault();clr('m2');const v=$('em').value.tr
   const f=fixMail(v);if(f&&!confirm('الإيميل ده شكله فيه غلطة. تقصد '+f+'؟\n\nاضغط «OK» لو متأكد إن '+v+' صح.'))return;
   const b=$('b2'),lbl=b.textContent;b.disabled=true;b.textContent='⏳ لحظة…';
   try{const r=await call({action:'activate',phone:$('phone').value.trim(),reg:$('reg').value.trim(),email:v});
-    if(!r.existed){try{await auth.sendPasswordResetEmail(v,{url:PORTAL})}catch(x){}}
+    if(!r.existed&&!r.mailed){try{await auth.sendPasswordResetEmail(v,{url:PORTAL})}catch(x){}}
     $('d-p').innerHTML=(r.existed?'الإيميل <b dir="ltr">'+v+'</b> عليه حساب على تنمويين مصر بالفعل، فادخل المنصة بنفس كلمة المرور بتاعته. لو ناسيها، دوس «نسيت كلمة المرور؟» في صفحة الدخول.'
       :'بعتنالك إيميل على <b dir="ltr">'+v+'</b> فيه رابط تحط منه كلمة المرور. لو ما لقيتهوش خلال 5 دقايق، بص في Spam.')+'<br><br>التجربة سارية لحد <b>'+fmt(r.until||UNTIL)+'</b>.';
     $('d-t').textContent=r.again?'بعتنالك الرابط تاني':'اتفعّل الحساب التجريبي';wa('wa3','الإيميل: '+v);step(3)}

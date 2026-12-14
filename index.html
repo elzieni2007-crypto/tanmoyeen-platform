@@ -127,6 +127,14 @@ const auth=firebase.auth(),db=firebase.firestore();auth.languageCode='ar';
 if(window.TM_EMU){auth.useEmulator(TM_EMU.auth);db.useEmulator('127.0.0.1',TM_EMU.fs)}
 const PORTAL=location.origin+location.pathname;
 const TEAM_URL=(window.TM_EMU&&TM_EMU.team)||'https://us-central1-tanmoyeen-masr26.cloudfunctions.net/fpteam';
+const TRIAL_URL=(window.TM_EMU&&TM_EMU.trial)||'https://us-central1-tanmoyeen-masr26.cloudfunctions.net/fptrial';
+// روابط كلمة المرور بتتبعت من إيميل المنصة. لو الإرسال من السيرفر فشل بنرجع لإيميل Firebase
+async function pwReset(email){try{const r=await fetch(TRIAL_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'pwreset',email})});
+    const j=await r.json().catch(()=>({}));if(r.ok&&j.mailed)return;if(r.status===429)throw Object.assign(new Error(j.error),{code:'tm/rate'});if(r.status===400)throw {code:'auth/invalid-email'}}
+  catch(x){if(x&&(x.code==='tm/rate'||x.code==='auth/invalid-email'))throw x}
+  await auth.sendPasswordResetEmail(email,{url:PORTAL})}
+async function teamInvite(email){try{const r=await team({action:'invite',orgId:ORGID,email});if(r.mailed)return}catch(x){if(/مش في فريق|لمدير حساب|طلبات كتير/.test(x.message))throw x}
+  await auth.sendPasswordResetEmail(email,{url:PORTAL})}
 async function team(body){const tok=await auth.currentUser.getIdToken();const r=await fetch(TEAM_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify(body)});
   let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('حصلت مشكلة ('+r.status+')'));return j}
 const $=id=>document.getElementById(id);
@@ -142,7 +150,7 @@ $('f-login').onsubmit=async e=>{e.preventDefault();const b=$('b-login');b.disabl
   try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('pass').value)}catch(x){msg('m-login',em(x))}
   b.disabled=false;b.textContent='دخول'};
 $('b-forgot').onclick=async()=>{const e=$('email').value.trim();if(!e){msg('m-login','اكتب إيميل الجمعية الأول وبعدين دوس «نسيت كلمة المرور»');$('email').focus();return}
-  try{await auth.sendPasswordResetEmail(e,{url:PORTAL})}catch(x){if(x.code==='auth/invalid-email'){msg('m-login',em(x));return}}
+  try{await pwReset(e)}catch(x){if(x.code==='auth/invalid-email'){msg('m-login',em(x));return}if(x.code==='tm/rate'){msg('m-login',x.message||'محاولات كتير. جرب كمان ساعة');return}}
   // نفس الرسالة سواء الإيميل مسجل أو لأ، علشان محدش يعرف مين مشترك
   msg('m-login','لو الإيميل ده مسجل عندنا، هيوصله خلال دقايق رابط لتعيين كلمة مرور جديدة. بص كمان على الـ Spam.',true)};
 document.querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>auth.signOut());
@@ -156,7 +164,7 @@ $('f-mail').onsubmit=async e=>{e.preventDefault();const u=auth.currentUser,ne=$(
     msg('m-dash','📧 بعتنا رابط تأكيد على '+ne+'. الإيميل هيتغير أول ما تدوس على الرابط، وبعدها ادخل بالإيميل الجديد. لحد كده الدخول بالإيميل الحالي.',true)}
   catch(x){msg('m-dash',x.code==='auth/email-already-in-use'?'الإيميل ده عليه حساب تاني':em(x))}
   b.disabled=false};
-$('b-chpass').onclick=async()=>{try{await auth.sendPasswordResetEmail(auth.currentUser.email,{url:PORTAL});msg('m-dash','📧 بعتنالك رابط تغيير كلمة المرور على '+auth.currentUser.email,true)}catch(x){msg('m-dash',em(x))}};
+$('b-chpass').onclick=async()=>{try{await pwReset(auth.currentUser.email);msg('m-dash','📧 بعتنالك رابط تغيير كلمة المرور على '+auth.currentUser.email,true)}catch(x){msg('m-dash',em(x))}};
 
 let ORG=null,ORGID=null,ME=null,MEMS=[];
 const ROLE={owner:'مدير الحساب',editor:'مُعِد',reviewer:'مراجع'};
@@ -190,7 +198,8 @@ function renderTeam(){const own=ME.role==='owner',full=activeCount()>=seats();
         <div dir="ltr" style="text-align:right;font-size:12.5px;color:var(--mut)">${esc(m.email)}</div></div>
       ${own&&!me?`<select data-role="${m.uid}" style="padding:8px;border:1px solid #d3dee8;border-radius:10px;font:inherit"><option value="editor"${m.role==='editor'?' selected':''}>مُعِد</option><option value="reviewer"${m.role==='reviewer'?' selected':''}>مراجع</option></select>
         <button class="btn ghost" data-tog="${m.uid}" style="width:auto;margin:0;padding:8px 12px;font-size:13px">${m.status==='active'?'⏸ إيقاف':'▶ تشغيل'}</button>
-        <button class="btn ghost" data-rst="${esc(m.email)}" style="width:auto;margin:0;padding:8px 12px;font-size:13px">🔑 رابط كلمة المرور</button>`:''}</div>`}).join('');
+        <button class="btn ghost" data-rst="${esc(m.email)}" style="width:auto;margin:0;padding:8px 12px;font-size:13px">🔑 رابط كلمة المرور</button>${m.status!=='active'&&m.role!=='owner'?`
+        <button class="btn ghost" data-del="${m.uid}" style="width:auto;margin:0;padding:8px 12px;font-size:13px;color:var(--red)">🗑 احذف من الفريق</button>`:''}`:''}</div>`}).join('');
   const tr=ORG&&ORG.plan==='trial';
   $('b-addopen').classList.toggle('hide',tr||!own||!$('f-add').classList.contains('hide'));$('b-addopen').disabled=full;
   $('t-help').textContent=tr?'الحساب التجريبي لمستخدم واحد. لما تشتركوا تقدروا تضيفوا زمايلكم.':own?(full?'وصلت للحد الأقصى ('+seats()+' مستخدمين). أوقف حد علشان تضيف غيره، أو كلمنا لو محتاج أكتر.':'كل زميل بيدخل بإيميله وكلمة مروره هو. المُعِد يكتب ويعدّل، والمراجع يقرا ويكتب ملاحظات بس.')
@@ -200,7 +209,10 @@ function renderTeam(){const own=ME.role==='owner',full=activeCount()>=seats();
     if(m.status!=='active'&&activeCount()>=seats()){msg('m-team','وصلت للحد الأقصى للمستخدمين');return}
     if(m.status==='active'&&!confirm('إيقاف '+(m.name||m.email)+'؟ مش هيقدر يدخل لحد ما تشغله تاني.'))return;
     updMember(m.uid,{status:m.status==='active'?'disabled':'active'},m.status==='active'?'⏸ اتوقف':'▶ اتشغل')});
-  document.querySelectorAll('[data-rst]').forEach(x=>x.onclick=async()=>{try{await auth.sendPasswordResetEmail(x.dataset.rst,{url:PORTAL});msg('m-team','📧 اتبعت رابط كلمة المرور لـ '+x.dataset.rst,true)}catch(e){msg('m-team',em(e))}})}
+  document.querySelectorAll('[data-rst]').forEach(x=>x.onclick=async()=>{x.disabled=true;try{await teamInvite(x.dataset.rst);msg('m-team','📧 اتبعت رابط كلمة المرور لـ '+x.dataset.rst+' من إيميل المنصة. لو ماوصلش خلال دقايق يبص في الـ Spam.',true)}catch(e){msg('m-team',e.message&&!e.code?e.message:em(e))}finally{x.disabled=false}});
+  document.querySelectorAll('[data-del]').forEach(x=>x.onclick=async()=>{const m=MEMS.find(y=>y.uid===x.dataset.del);if(!m)return;
+    if(!confirm('حذف '+(m.name||m.email)+' من فريق الجمعية؟\nمش هيقدر يدخل على بيانات الجمعية، وحسابه نفسه على تنمويين مصر هيفضل زي ما هو.'))return;
+    x.disabled=true;try{await team({action:'remove',orgId:ORGID,uid:m.uid});msg('m-team','🗑 اتحذف '+(m.name||m.email)+' من الفريق',true);await loadTeam()}catch(e){x.disabled=false;msg('m-team',e.message)}})}
 async function updMember(uid,data,ok){try{await db.collection('orgs').doc(ORGID).collection('members').doc(uid).update(data);msg('m-team',ok,true);await loadTeam()}catch(e){msg('m-team',e.code==='permission-denied'?'مش مسموح':em(e))}}
 $('b-addopen').onclick=()=>{$('f-add').classList.remove('hide');$('b-addopen').classList.add('hide');$('a-name').focus()};
 $('b-addx').onclick=()=>{$('f-add').classList.add('hide');renderTeam()};
@@ -211,7 +223,7 @@ $('f-add').onsubmit=async e=>{e.preventDefault();const b=$('b-add'),email=$('a-e
   if(MEMS.some(m=>m.email===email)){msg('m-team','الإيميل ده موجود في الفريق بالفعل');return}
   b.disabled=true;b.textContent='⏳ جاري الإضافة…';
   try{const r=await team({action:'add',orgId:ORGID,email,name,role});
-    if(!r.existed)await auth.sendPasswordResetEmail(email,{url:PORTAL});
+    if(!r.existed&&!r.mailed)await auth.sendPasswordResetEmail(email,{url:PORTAL});
     $('f-add').reset();$('f-add').classList.add('hide');
     msg('m-team',r.existed?'✅ اتضاف '+name+' كـ'+ROLE[role]+'. الإيميل ده عليه حساب على تنمويين مصر بالفعل، فهيدخل المنصة بنفس كلمة المرور بتاعته.':'✅ اتضاف '+name+' كـ'+ROLE[role]+'، وهيوصله إيميل يحط منه كلمة المرور.',true);await loadTeam()}
   catch(x){msg('m-team',x.message||em(x))}
