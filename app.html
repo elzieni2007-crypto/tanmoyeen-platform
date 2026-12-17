@@ -2465,7 +2465,7 @@ async function boot(){renderNav();
     db.collection('opps').onSnapshot(q=>{const byId={};OPPS.forEach(o=>byId[o.id]=o);
       // keep object identity so open pages and running AI writes keep pointing at live records
       OPPS=q.docs.map(d=>{const data=fixOpp(clone(d.data()));data.id=d.id;delete data._propLoaded;const s=JSON.stringify(oppBody(data));let o=byId[d.id];
-        if(o){if(_saved[d.id]!==s){const keep={prop:o.prop,_propLoaded:o._propLoaded};Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,data);if(keep.prop)o.prop=keep.prop;if(keep._propLoaded)o._propLoaded=true}}else o=data;
+        if(o){if(_saved[d.id]!==s){const keep={prop:o.prop,_propLoaded:o._propLoaded,cn:o.cn};Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,data);if(keep.prop)o.prop=keep.prop;if(keep.cn)o.cn=keep.cn;if(keep._propLoaded)o._propLoaded=true}}else o=data;
         _saved[d.id]=JSON.stringify(oppBody(o));return o});
       if(!OPPS.find(o=>o.id===cur))cur=OPPS[0]?.id||'';
       if(first||!['profile','proposal','analyzer'].includes(page))R[page]();first=false},e=>{toast('انقطع الاتصال بالبيانات المشتركة. أعد تحميل الصفحة')});
@@ -2811,5 +2811,116 @@ FP.ready.then(()=>{if(!FP.support)return;const o=FP.org()||{};const bar=document
   .wl{grid-area:l;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--surface2);white-space:nowrap}.wl.warn{background:#fdf2dc;color:#8a5a00}.wl.bad{background:#fde4e4;color:#b42318}
   @media (max-width:820px){.wcard{margin-bottom:4px}}`;document.head.appendChild(st);
   if(typeof MODE!=='undefined'&&MODE==='local'){try{R[page]()}catch(e){}}
+})();
+// ---------- ورقة مفاهيمية (Concept Note): ورقة مختصرة صفحتين لـ3 بيطلبها ممولين كتير قبل المقترح الكامل ----------
+(function(){
+  const CN_AR=['بيانات المشروع','المشكلة والاحتياج','الهدف العام والأهداف المحددة','الفئات المستهدفة والنطاق الجغرافي','الأنشطة الرئيسية','النتائج المتوقعة ومؤشرات النجاح','خبرة الجمعية وقدرتها على التنفيذ','الميزانية التقديرية ومساهمة الجمعية','الاستدامة'];
+  const CN_EN=['Project Information','Problem Statement and Need','Overall Goal and Specific Objectives','Target Groups and Geographic Scope','Key Activities','Expected Results and Key Indicators','Organizational Experience and Capacity','Indicative Budget and Co-funding','Sustainability'];
+  const CN_ASK=['','المشكلة اللي المشروع بيعالجها في المكان ده، وليه دلوقتي، مع أرقام من مصادر رسمية','هدف عام واحد و2–3 أهداف محددة قابلة للقياس','مين المستفيدين المباشرين وغير المباشرين وعددهم ومعايير اختيارهم والمحافظات','الأنشطة الرئيسية لكل هدف بشكل مختصر ومنهجية التنفيذ','النتائج المتوقعة مع مؤشر أو اتنين لكل نتيجة (جدول)','خبرة الجمعية في المجال ومشروعات سابقة شبيهة ونتايجها وفريقها','إجمالي التكلفة والمطلوب من المانح ومساهمة الجمعية','إزاي الأثر هيستمر بعد انتهاء التمويل'];
+  const roCN=()=>window.FP&&FP.role&&FP.role()==='مراجع';
+  const CN_LOADED=new Set();let cnConfirm=false;
+  const _ob=oppBody;oppBody=function(o){const x=_ob(o);delete x.cn;return x};
+  function saveCn(o){if(MODE==='db')DB.doc('proposals/'+o.id+'-cn').set({html:o.cn.html,at:o.cn.at,lang:o.cn.lang||'ar',mode:o.cn.mode||'template',pages:o.cn.pages||2}).catch(dbErr);else saveO()}
+  async function loadCn(o){if(MODE!=='db'||o.cn||CN_LOADED.has(o.id))return;CN_LOADED.add(o.id);
+    try{const s=await DB.doc('proposals/'+o.id+'-cn').get();if(s.exists&&!o.cn){o.cn=Object.assign({},s.data());if(cur===o.id&&page==='proposal'&&propTab==='cn'&&!aiCtl)R.proposal()}}catch(e){}}
+  const tbl=(head,rows)=>`<div class="tw"><table>${head?`<thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`:''}<tbody>${rows.map(r=>`<tr>${r.map((c,i)=>!head&&i===0?`<th>${c}</th>`:`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const money2=(o)=>{const pr=propParams(o),amt=pr.amount,cof=o.cof||0,total=cof?amt/(1-cof/100):amt;return {amt,cof,total,C:o.cur}};
+  // مسودة القوالب (عربي): من إعدادات المقترح وبروفايل الجمعية
+  function buildConceptNote(o){const pr=propParams(o),outs=outcomesFor(pr),rel=relProjects(o),lib0=LIB[pr.themes[0]]||{goal:'',prob:''};
+    const goal=(pr.idea&&pr.idea.goal)||`${lib0.goal} لـ${pr.groups.join(' و')} في محافظات ${pr.govs.join(' و')}`;
+    const {amt,cof,total,C}=money2(o);
+    const V=(x,ph)=>{const t=Array.isArray(x)?x.filter(Boolean).join('، '):(x==null?'':String(x));return t.trim()?esc(t):PH(ph)};const GOV=V(pr.govs,'حدد المحافظات');
+    const S=(n,body)=>`<section contenteditable="true" data-cn="${n}"><h2>${n}. ${CN_AR[n-1]}</h2>${body}</section>`;
+    let h=`<div class="cover"><div class="muted" style="font-family:var(--body)">ورقة مفاهيمية (Concept Note) مقدمة إلى ${esc(o.d)}</div><h1 contenteditable="true">${esc(pr.title)}</h1><div style="font-family:var(--body);font-weight:600;color:var(--brand)">${esc(P.name)}</div></div>`;
+    h+=S(1,tbl(null,[['الجمعية',`${esc(P.name)}${P.reg?' · مشهرة برقم '+esc(P.reg):''}${P.year?' · منذ '+P.year:''}`],['عنوان المشروع',esc(pr.title)],['الجهة المانحة والبرنامج',`${esc(o.d)} · ${esc(o.t)}`],['مدة التنفيذ',`${pr.dur} شهرا`],['النطاق الجغرافي',GOV],['المستفيدون المباشرون',num(pr.ben)],['إجمالي التكلفة التقديرية',money(total,C)],['المطلوب من المانح',money(amt,C)]].concat(cof?[['مساهمة الجمعية',`${money(total-amt,C)} (${cof}%)`]]:[])));
+    h+=S(2,`<p>${esc(lib0.prob)}</p><p>في ${GOV}، ${PH('أدرج مؤشرا إحصائيا حديثا من مصدر رسمي، مع ذكر السنة والمصدر')}. ومن خلال عمل الجمعية الميداني ${PH('أضف ملاحظة ميدانية واحدة توضح حجم الاحتياج')}.</p>`);
+    h+=S(3,`<p><b>الهدف العام:</b> المساهمة في ${esc(goal)}.</p><p><b>الأهداف المحددة:</b></p><ol>${outs.map(x=>`<li>${esc(x.o)}.</li>`).join('')}</ol>`);
+    h+=S(4,`<p>يستهدف المشروع ${num(pr.ben)} مستفيدا ومستفيدة بشكل مباشر من ${V(pr.groups,'حدد الفئة المستهدفة')} في ${GOV}، ونحو ${PH('عدد المستفيدين غير المباشرين')} بشكل غير مباشر. يتم الاختيار وفق معايير معلنة تعطي الأولوية للأكثر احتياجا.</p>`);
+    h+=S(5,outs.map((x,i)=>`<p><b>${i+1}. ${esc(x.o)}:</b> ${esc(x.acts.slice(0,3).join('، '))}.</p>`).join(''));
+    h+=S(6,tbl(['النتيجة المتوقعة','مؤشر النجاح','المستهدف'],outs.map(x=>[esc(x.o),PH('حدد المؤشر'),PH('حدد الرقم')])));
+    h+=S(7,`<p>تعمل ${V(P.name,'اسم الجمعية')} منذ عام ${V(P.year,'سنة التأسيس')} في ${V(P.themes,'مجالات عمل الجمعية')}، ويضم فريقها ${+P.staffFull?num(P.staffFull):PH('عدد')} موظفا متفرغا و${+P.volunteers?num(P.volunteers):PH('عدد')} متطوعا.</p>${(rel.length?rel:P.projects).length?`<ul>${(rel.length?rel:P.projects).slice(0,3).map(p=>`<li><b>${esc(p.title)}</b> (${esc(p.donor)}، ${p.from}–${p.to}): ${esc(p.results)}</li>`).join('')}</ul>`:`<p>${PH('أضف مشروعات سابقة شبيهة في البروفايل')}</p>`}`);
+    h+=S(8,tbl(['مصدر التمويل','المبلغ ('+C+')','النسبة'],[[esc(o.d),num(amt),Math.round(amt/total*100)+'%']].concat(cof?[[esc(P.name)+' (مساهمة)',num(total-amt),cof+'%']]:[]).concat([['<b>الإجمالي</b>',`<b>${num(total)}</b>`,'<b>100%</b>']]))+`<p class="muted">الميزانية التفصيلية بتتقدم مع المقترح الكامل بعد الموافقة المبدئية.</p>`);
+    h+=S(9,`<ul><li>دمج الأنشطة الناجحة في برامج الجمعية المستمرة.</li><li>بناء قدرات ميسرين ومتطوعين من المجتمع المحلي.</li><li>${PH('اذكر شريك أو مصدر تمويل يكمل بعد المشروع')}</li></ul>`);
+    return h}
+  function cnSkeleton(o,lang){const en=lang==='en',H=en?CN_EN:CN_AR,pr=propParams(o);
+    return `<div class="cover"><div class="muted" style="font-family:var(--body)">${en?'Concept Note submitted to ':'ورقة مفاهيمية (Concept Note) مقدمة إلى '}${esc(o.d)}</div><h1 contenteditable="true">${en?'':esc(pr.title)}</h1><div style="font-family:var(--body);font-weight:600;color:var(--brand)">${esc(en&&P.nameEn?P.nameEn:P.name)}</div></div>`+
+      H.map((t,i)=>`<section contenteditable="true" data-cn="${i+1}"><h2>${i+1}. ${t}</h2><p class="muted">…</p></section>`).join('')}
+  function cnPrompt(o,lang,keys,pages){const en=lang==='en',pr=propParams(o),{amt,cof,total,C}=money2(o),spec=specOf(o);
+    const words=pages>=3?'1300–1500':'850–1000';
+    let full='';if(o.prop&&o.prop.html){const d=document.createElement('div');d.innerHTML=o.prop.html;full=d.innerText.replace(/\n{3,}/g,'\n\n').slice(0,9000)}
+    return `أنت كاتب مقترحات منح محترف للجمعيات الأهلية المصرية. اكتب «ورقة مفاهيمية» (Concept Note) مختصرة ومقنعة ${en?'باللغة الإنجليزية المهنية الواضحة':'بالعربية الفصحى المهنية الواضحة'}، بطول إجمالي حوالي ${words} كلمة (${pages} صفحات تقريبا)، موجهة إلى ${o.d}.
+
+قواعد صارمة:
+1. استخدم فقط الحقائق الموجودة في بروفايل الجمعية وبيانات الفرصة${full?' والمقترح الكامل':''} أدناه. لا تخترع إحصاءات أو أسماء أشخاص أو جهات أو نتائج أو أرقاما غير موجودة.
+2. أي رقم أو إحصاء أو معلومة تحتاجها وغير متوفرة اكتبها كعلامة بين قوسين مزدوجين هكذا: [[${en?'Insert the latest youth unemployment rate in Minya from CAPMAS, with year':'أدرج نسبة البطالة بين الشباب في المنيا من الجهاز المركزي للتعبئة العامة والإحصاء مع السنة'}]].
+3. التزم بالأرقام: المطلوب من المانح ${num(amt)} ${C}، إجمالي التكلفة ${num(Math.round(total))} ${C}${cof?`، مساهمة الجمعية ${cof}% (${num(Math.round(total-amt))} ${C})`:''}، المدة ${pr.dur} شهرا، ${num(pr.ben)} مستفيد مباشر، المحافظات: ${pr.govs.join('، ')}.
+4. الورقة المفاهيمية مختصرة: جمل قصيرة ومحددة، من غير حشو ولا تكرار بين الأقسام، والهدف إقناع المانح يطلب المقترح الكامل.
+5. ${en?'اكتب أسماء المحافظات والجهات بالإنجليزية بالشكل المعتاد.':''}${full?'لخص من المقترح الكامل وحافظ على نفس الأهداف والأنشطة والأرقام.':''}
+6. صيغة الإخراج: ${keys.includes(0)?`ابدأ بسطر فيه العلامة ===T=== ثم عنوان المشروع ${en?'بالإنجليزية':''} في سطر واحد. بعدها `:''}لكل قسم اكتب سطرا فيه العلامة ===S{رقم القسم}=== ثم محتوى القسم بصيغة HTML بدون عنوان القسم، مستخدما الوسوم فقط: p, ul, ol, li, b, table, thead, tbody, tr, th, td. لا تكتب أي شيء قبل أول علامة أو بعد آخر قسم.
+
+الأقسام المطلوبة:
+${keys.filter(k=>k>0).map(k=>`===S${k}=== ${(en?CN_EN:CN_AR)[k-1]}${CN_ASK[k-1]?`: ${CN_ASK[k-1]}`:': جدول بيانات المشروع (الجمعية، العنوان، المانح والبرنامج، المدة، النطاق، المستفيدون، إجمالي التكلفة، المطلوب، مساهمة الجمعية)'}${k===8?' (جدول مصادر التمويل)':''}`).join('\n')}
+${typeof guideCtx==='function'?guideCtx(o):''}${spec&&spec.limits&&spec.limits.pages&&spec.limits.pages<=5?`\nلو الدليل محدد طول للورقة المفاهيمية التزم بيه.`:''}
+
+عنوان المشروع: ${pr.title}
+
+بيانات الفرصة:
+${JSON.stringify({المانح:o.d,البرنامج:o.t,الملخص:o.sum,المجالات:o.th,النطاق:geoText(o.geo),الفئات:o.groups,سقف_التمويل:o.amtText||money(o.amt,o.cur),المساهمة_المطلوبة:(o.cof||0)+'%',ملاحظات:o.notes||''})}
+
+بروفايل الجمعية:
+${JSON.stringify(profileForAI())}
+
+محاور مقترحة كنقطة انطلاق: ${outcomesFor(pr).map(x=>x.o).join('؛ ')}.${full?`\n\nالمقترح الكامل اللي كتبته الجمعية (لخص منه):\n${full}`:''}${typeof FACTS_TXT==='function'?FACTS_TXT():''}`}
+  async function aiWriteCn(o){const paper=$('cnPaper');if(!paper)return;const lang=o.cn.lang||'ar',en=lang==='en';
+    const secs=[...paper.querySelectorAll('section[data-cn]')];
+    // بالعربي: جدول البيانات والميزانية محسوبين من القوالب، والباقي بالذكاء الاصطناعي. بالإنجليزي: كله
+    const keys=en?[0,1,2,3,4,5,6,7,8,9]:[2,3,4,5,6,7,9];
+    const setSec=(k,html)=>{const s=secs[k-1];if(!s)return;const h2=s.querySelector('h2');s.innerHTML='';if(h2)s.appendChild(h2);const d=document.createElement('div');d.innerHTML=clean(html);while(d.firstChild)s.appendChild(d.firstChild)};
+    const apply=t=>{const mt=t.match(/===T===\s*([^\n=]+)/);if(mt){const h1=paper.querySelector('h1');if(h1)h1.textContent=mt[1].trim()}
+      const parts=t.split(/===S(\d+)===/);for(let i=1;i<parts.length;i+=2){const k=+parts[i],body=parts[i+1]||'';if(!keys.includes(k))continue;if(body.trim()){setSec(k,body);if(i+2<parts.length)secs[k-1]?.classList.add('ai-done')}}};
+    const btn=$('cnAi'),stop=$('cnStop'),st=$('cnSt');if(btn)btn.disabled=true;if(stop)stop.hidden=false;
+    aiCtl=new AbortController();if(st)st.textContent=en?'بيكتب الورقة المفاهيمية بالإنجليزي دلوقتي…':'بيكتب الورقة المفاهيمية دلوقتي…';
+    try{const {text,truncated}=await SAMPLE(cnPrompt(o,lang,keys,o.cn.pages||2),{signal:aiCtl.signal,cache:false,onText:({text})=>apply(text)});apply(text);
+      if(truncated)toast('تم اختصار جزء من الكتابة. أعد التوليد إن احتجت');
+      o.cn=Object.assign(o.cn,{html:paper.innerHTML,at:Date.now(),mode:'ai'});saveCn(o);
+      if(st)st.textContent='اكتملت الورقة المفاهيمية. راجع الأجزاء المظللة بالأصفر وحط فيها أرقامكم الحقيقية.';toast('اكتملت الورقة المفاهيمية')}
+    catch(e){o.cn=Object.assign(o.cn,{html:paper.innerHTML,at:Date.now(),mode:'ai'});saveCn(o);
+      if(st)st.textContent=e.code==='cancelled'?'اتوقفت الكتابة. اللي اتكتب محفوظ.':e.code==='not_granted'||e.code==='sampling_disabled'?'الكتابة بالذكاء الاصطناعي مش مسموحة هنا. المسودة من القوالب متاحة.':e.code==='rate_limited'?'وصلت لحد الاستخدام مؤقتا. جرب بعد شوية.':'معرفناش نكمل الكتابة دلوقتي. اللي اتكتب محفوظ وتقدر تجرب تاني.'}
+    finally{if(btn)btn.disabled=false;if(stop)stop.hidden=true;aiCtl=null}}
+  function cnHTML(o){const c=o.cn,lang=(c&&c.lang)||o._cnLang||'ar',pages=(c&&c.pages)||o._cnPages||2,ro=roCN(),spec=specOf(o);
+    const chip=(k,v,cur,l)=>`<button class="chip" data-${k}="${v}" aria-pressed="${cur===v}">${l}</button>`;
+    let h=`<div class="card"><h3>ورقة مفاهيمية (Concept Note)</h3><p class="muted" style="margin-top:0">ورقة مختصرة (صفحتين لـ3) بيطلبها ممولين كتير الأول، وبعد الموافقة المبدئية بيطلبوا المقترح الكامل. بتتكتب من إعدادات المقترح اللي فوق وبروفايل الجمعية${o.prop?'، وبتتلخص من المقترح الكامل اللي كتبتوه':''}${spec?'، ومع معايير دليل الدعوة':''}.</p>
+      ${spec&&donorReady(o)?`<div class="note" style="margin-bottom:10px">لو الدليل اللي رفعتوه هو استمارة الورقة المفاهيمية نفسها بأقسامها، اكتبوا من تبويب «المقترح بالعربية» على «نموذج المانح» علشان تتكتب بنفس أقسام الاستمارة.</div>`:''}
+      ${ro?'':`<div class="form"><div class="field"><label>اللغة</label><div class="chips" id="cnLang">${chip('l','ar',lang,'العربية')}${chip('l','en',lang,'English')}</div></div>
+      <div class="field"><label>الطول</label><div class="chips" id="cnPages">${chip('pg',2,+pages,'صفحتين')}${chip('pg',3,+pages,'3 صفحات')}</div></div></div>
+      <div class="toolbar" style="margin-top:12px">${SAMPLE?`<button class="btn" id="cnAi">${ic('spark')}${c?(cnConfirm?'اضغط للتأكيد (هتتستبدل تعديلاتك)':'أعد كتابة الورقة المفاهيمية'):'اكتب الورقة المفاهيمية بالذكاء الاصطناعي'}</button><button class="btn line" id="cnStop" hidden>إيقاف</button>`:''}<button class="btn ${SAMPLE?'soft':''}" id="cnTpl">مسودة سريعة من القوالب${lang==='en'?' (بالعربي)':''}</button></div>`}
+      <div class="muted" id="cnSt" style="margin-top:8px">${SAMPLE?'الكتابة بتاخد أقل من دقيقة وبتظهر قدامك قسم قسم.':'الكتابة بالذكاء الاصطناعي مش متاحة دلوقتي، والمسودة من القوالب متاحة.'}</div></div>`;
+    if(c&&c.html){const en=c.lang==='en';h+=`<div class="docbar"><div class="note" style="flex:1;min-width:240px">قابلة للتعديل مباشرة وتعديلاتك بتتحفظ تلقائيا${MODE==='db'?' ويشوفها فريقك':''}. الأجزاء المظللة بالأصفر محتاجة بيانات منكم. ${c.mode==='ai'?'مكتوبة بالذكاء الاصطناعي':'مسودة قوالب'} · ${new Date(c.at).toLocaleString('ar-EG-u-nu-latn')}</div><div class="toolbar"><button class="btn soft" id="cnDx">${ic('doc')}حمّل Word</button><button class="btn soft" id="cnCopy">${ic('copy')}انسخ</button></div></div>
+      <article class="paper${en?' en':''}" id="cnPaper"${en?' dir="ltr" lang="en"':''}>${c.html}</article>`}
+    else h+=`<div class="card empty">اختار اللغة والطول، وبعدين اكتب الورقة المفاهيمية. ظبطوا العنوان والمبلغ والمدة والمستفيدين والمحافظات في «إعدادات المقترح» فوق الأول.</div>`;
+    return h}
+  function bindCn(o){const setLang=v=>{if(o.cn)o.cn.lang=v;o._cnLang=v;R.proposal()},setPages=v=>{if(o.cn)o.cn.pages=v;o._cnPages=v;R.proposal()};
+    const L=$('cnLang');if(L)L.onclick=e=>{const b=e.target.closest('[data-l]');if(b&&!aiCtl)setLang(b.dataset.l)};
+    const G=$('cnPages');if(G)G.onclick=e=>{const b=e.target.closest('[data-pg]');if(b&&!aiCtl)setPages(+b.dataset.pg)};
+    const pp=()=>{try{$('ppT')&&$('ppT').onchange&&$('ppT').onchange()}catch(e){}};
+    const confirmFirst=()=>{if(o.cn&&o.cn.html&&!cnConfirm){cnConfirm=true;R.proposal();setTimeout(()=>{cnConfirm=false},6000);return true}cnConfirm=false;return false};
+    const t=$('cnTpl');if(t)t.onclick=()=>{if(confirmFirst())return;pp();const lang=(o.cn&&o.cn.lang)||o._cnLang||'ar',pages=(o.cn&&o.cn.pages)||o._cnPages||2;
+      o.cn={html:buildConceptNote(o),at:Date.now(),mode:'template',lang:'ar',pages};saveCn(o);R.proposal();toast(lang==='en'?'المسودة السريعة بالعربي بس. للإنجليزي استخدم الكتابة بالذكاء الاصطناعي':'اكتملت مسودة الورقة المفاهيمية')};
+    const a=$('cnAi');if(a)a.onclick=()=>{if(confirmFirst())return;pp();const lang=(o.cn&&o.cn.lang)||o._cnLang||'ar',pages=(o.cn&&o.cn.pages)||o._cnPages||2;
+      o.cn={html:lang==='en'?cnSkeleton(o,'en'):buildConceptNote(o),at:Date.now(),mode:'ai',lang,pages};R.proposal();$('cnPaper')?.scrollIntoView({behavior:'smooth'});aiWriteCn(o)};
+    const s=$('cnStop');if(s)s.onclick=()=>aiCtl?.abort();
+    const pa=$('cnPaper');if(pa){let tm;pa.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{o.cn.html=pa.innerHTML;o.cn.at=Date.now();saveCn(o)},900)}}
+    const dx=$('cnDx');if(dx)dx.onclick=()=>{const d=document.createElement('div');d.className='paper';d.innerHTML=o.cn.html;const en=o.cn.lang==='en';const t=(d.querySelector('h1')?.textContent.trim()||propParams(o).title||'Concept Note');
+      exportDocx(d,(en?'Concept Note - ':'ورقة مفاهيمية - ')+t.replace(/[\\\/:*?"<>|]/g,' ').slice(0,70)+'.docx',!en)};
+    const cp=$('cnCopy');if(cp)cp.onclick=()=>copyText($('cnPaper').innerText,'اتنسخت الورقة المفاهيمية')}
+  const _propCn=R.proposal;R.proposal=function(){const mine=propTab==='cn';if(mine)propTab='__x';try{_propCn.apply(this,arguments)}finally{propTab=mine?'cn':propTab}
+    const tabs=$('propTabs');if(!tabs)return;const o=OBY(cur);if(!o)return;
+    const first=tabs.querySelector('[data-tab="en"]');const b=`<button role="tab" data-tab="cn" aria-selected="${mine}">ورقة مفاهيمية</button>`;
+    if(first)first.insertAdjacentHTML('afterend',b);else tabs.insertAdjacentHTML('beforeend',b);
+    if(!mine)return;
+    tabs.querySelectorAll('[data-tab]').forEach(x=>{if(x.dataset.tab!=='cn')x.setAttribute('aria-selected','false')});
+    // أزرار المقترح الكامل مش ليها لازمة هنا: الإعدادات بس
+    const ab=$('aiBtn')||$('genBtn');const tb=ab&&ab.closest('.toolbar');if(tb)tb.hidden=true;const st=$('aiSt');if(st)st.hidden=true;
+    loadCn(o);tabs.insertAdjacentHTML('afterend',`<div id="cnPane">${cnHTML(o)}</div>`);bindCn(o)};
 })();
 </script>
