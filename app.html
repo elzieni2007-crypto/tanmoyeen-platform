@@ -2002,7 +2002,7 @@ function pfCard(){const files=pfFiles.length?`<div class="upfiles">${pfFiles.map
     body=`<p class="muted" style="margin:6px 0 10px">راجع اللي اتلقى، وعلّم على اللي عايز تحطه في البروفايل. المجالات والمحافظات والفئات بتتضاف على الموجود، والمشروعات والفريق والشركاء بيتضافوا من غير تكرار.</p>
     <div class="tw"><table class="pftab"><thead><tr><th></th><th>الخانة</th><th>الموجود دلوقتي</th><th>من الملفات</th></tr></thead><tbody>${ks.map(k=>{const same=JSON.stringify(P[k])===JSON.stringify(pfRes[k]);return `<tr${same?' class="same"':''}><td><input type="checkbox" class="pfk" value="${k}" ${same?'':'checked'} aria-label="${PF_LBL[k]}"></td><th>${PF_LBL[k]}</th><td class="muted">${esc(pfShort(k,P[k]))}</td><td>${esc(pfShort(k,pfRes[k]))}</td></tr>`}).join('')}</tbody></table></div>
     <div class="toolbar" style="margin-top:12px"><button class="btn" id="pfApply">${ic('check')}حط المختار في البروفايل</button><button class="btn line" id="pfCancel">إلغاء</button></div>`}
-  else body=`${files}<div class="toolbar" style="margin-top:10px"><input type="file" id="pfFile" accept="${UP_ACCEPT},.xlsx" multiple hidden>${DL?'<button class="btn line" id="pfForm">'+ic('doc')+'حمّل استمارة البروفايل (Excel)</button>':''}<button class="btn soft" id="pfPick">${ic('doc')}${pfFiles.length?'زوّد ملف':'ارفع ملفات الجمعية'}</button>${pfFiles.length?`<button class="btn" id="pfRun">${ic('spark')}اقرا الملفات واملأ البروفايل</button>`:''}<span class="muted" id="pfSt"></span></div>`;
+  else body=`${files}<div class="toolbar" style="margin-top:10px"><input type="file" id="pfFile" accept="${UP_ACCEPT},.xlsx" multiple hidden>${DL?'<button class="btn line" id="pfForm">'+ic('doc')+'حمّل استمارة البروفايل (Excel)</button><button class="btn line" id="pfData">'+ic('doc')+'حمّل بيانات البروفايل (Excel)</button>':''}<button class="btn soft" id="pfPick">${ic('doc')}${pfFiles.length?'زوّد ملف':'ارفع ملفات الجمعية'}</button>${pfFiles.length?`<button class="btn" id="pfRun">${ic('spark')}اقرا الملفات واملأ البروفايل</button>`:''}<span class="muted" id="pfSt"></span></div>`;
   return `<div class="card upcard" id="pfCard"><div class="sec-t"><h3>${ic('doc')}املأ البروفايل من ملفات الجمعية</h3></div><p class="muted" style="margin:4px 0 0">ارفع البروفايل المؤسسي أو التقرير السنوي أو النظام الأساسي (PDF أو Word)، والسيستم يقراها ويقترح البيانات، وانت تراجع قبل ما تتحفظ. أو املوا <b>استمارة البروفايل (Excel)</b> وارفعوها هنا، وبياناتها بتتنقل زي ما هي.</p>${body}</div>`}
 const _pfUp=R.profile;R.profile=()=>{_pfUp();const ph=$('profile').querySelector('.ph');if(!ph)return;ph.insertAdjacentHTML('afterend',pfCard());
   const pick=$('pfPick');if(pick)pick.onclick=()=>$('pfFile').click();
@@ -2013,6 +2013,8 @@ const _pfUp=R.profile;R.profile=()=>{_pfUp();const ph=$('profile').querySelector
   const run=$('pfRun');if(run)run.onclick=pfExtract;
   const fm=$('pfForm');if(fm)fm.onclick=async()=>{try{const bin=atob(PF_XLSX_B64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     await DL.save({filename:'استمارة-بروفايل-الجمعية.xlsx',data:new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});toast('اتحفظت الاستمارة. املوها وارفعوها هنا')}catch(e){if(e.code!=='declined')toast('تعذر حفظ الملف')}};
+  const pd=$('pfData');if(pd)pd.onclick=async()=>{pd.disabled=true;try{const blob=await profileToXlsx(P);const nm=(P.short||P.name||'الجمعية').replace(/[\\\/:*?"<>|]/g,' ').trim().slice(0,50);
+      await DL.save({filename:'بيانات-بروفايل-'+nm+'.xlsx',data:blob});toast('اتحفظت بيانات البروفايل')}catch(e){if(e.code!=='declined')toast('تعذر تجهيز الملف. حاول تاني')}finally{pd.disabled=false}};
   const ap=$('pfApply');if(ap)ap.onclick=()=>{const ks=[...document.querySelectorAll('#pfCard .pfk:checked')].map(x=>x.value);if(!ks.length){toast('علّم على خانة واحدة على الأقل');return}pfApply(ks)};
   const cn=$('pfCancel');if(cn)cn.onclick=()=>{pfRes=null;R.profile()}};
 
@@ -2037,6 +2039,24 @@ document.addEventListener('change',async e=>{if(e.target.id!=='pfFile')return;co
   e.stopImmediatePropagation();e.target.value='';
   try{const r=await readProfileXlsx(fs[0]);if(!Object.keys(r).length){toast('الاستمارة فاضية. املوا الخانات الصفرا وارفعوها تاني');return}pfRes=r;pfFiles=[];toast('اتقرت الاستمارة. راجعوا البيانات وعلّموا على اللي عايزينه');R.profile()}
   catch(err){toast(err.code==='not_form'?'الملف ده مش استمارة البروفايل. حمّلوا الاستمارة من الكارت ده واملوها':'معرفناش نقرا ملف الإكسيل')}},true);
+
+// ----- profile: download the association's current data in the same Excel form (re-uploadable) -----
+async function profileToXlsx(P0){await loadZip();const bin=atob(PF_XLSX_B64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const zip=await JSZip.loadAsync(u),paths=await sheetPaths(zip),PR=new DOMParser(),XS=new XMLSerializer();
+  const edit=async(part,fn)=>{const p=paths.find(x=>x.name.includes(part));if(!p||!zip.file(p.path))return;const doc=PR.parseFromString(await zip.file(p.path).async('string'),'application/xml');fn(doc);zip.file(p.path,XS.serializeToString(doc))};
+  const put=(doc,ref,v)=>{if(v===undefined||v===null||v==='')return;xSetCell(doc,ref,typeof v==='number'?v:String(v))};
+  const num=v=>{const n=+v;return isFinite(n)&&n>0?n:''};
+  const NUMK=['year','staffFull','staffPart','volunteers','beneficiaries','ownFunds'];
+  await edit('بيانات الجمعية',d=>{const keys=['name','nameEn','short','form','reg','year','hq','address','email','phone','web','chair','director','vision','mission','values','staffFull','staffPart','volunteers','beneficiaries','ownFunds','branches','achievements','lessons','sys_finance','sys_me','sys_procurement','sys_comm'];
+    keys.forEach((k,i)=>{const v=k.startsWith('sys_')?((P0.systems||{})[k.slice(4)]):P0[k];put(d,'B'+(4+i),NUMK.includes(k)?num(v):v)})});
+  await edit('المجالات',d=>{['themes','govs','groups'].forEach((k,ci)=>(P0[k]||[]).forEach((v,i)=>put(d,'ABC'[ci]+(4+i),v)))});
+  await edit('الميزانيات',d=>{Object.keys(P0.budgets||{}).sort().reverse().forEach((y,i)=>{put(d,'A'+(5+i),+y);put(d,'B'+(5+i),num(P0.budgets[y]))})});
+  await edit('المشروعات',d=>{(P0.projects||[]).forEach((p,i)=>{const r=5+i,th=p.themes||[];
+    [['A',p.title],['B',p.donor],['C',p.dtype],['D',num(p.from)],['E',num(p.to)],['F',num(p.budget)],['G',(p.govs||[]).join('، ')],['H',th[0]],['I',th[1]],['J',(p.groups||[])[0]],['K',num(p.ben)],['L',p.results]].forEach(([c,v])=>put(d,c+r,v))})});
+  await edit('الفريق',d=>{(P0.team||[]).forEach((t,i)=>{const r=5+i;put(d,'A'+r,t.name);put(d,'B'+r,t.role);put(d,'C'+r,num(t.years));put(d,'D'+r,t.expertise)})});
+  await edit('الشركاء',d=>{(P0.partners||[]).forEach((t,i)=>{const r=5+i;put(d,'A'+r,t.name);put(d,'B'+r,t.type);put(d,'C'+r,t.note)})});
+  await edit('المستندات',d=>{Object.keys(DOCS).forEach((k,i)=>{const x=(P0.docs||{})[k];if(!x)return;put(d,'B'+(4+i),x.s);put(d,'C'+(4+i),x.ref)})});
+  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 
 // ---------- detailed budget, work plan and annexes (drafts the association completes and approves) ----------
 // o.bud = {acts:[{id,name,s,e}], lines:[{id,cat,item,unit,qty,freq,cost,act,sug}], ind, cof, maxInd, at}
