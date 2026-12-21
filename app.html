@@ -1457,7 +1457,7 @@ const donorReady=o=>{const s=specOf(o);return !!(s&&(s.sections||[]).length>=2)}
 const useDonor=o=>donorReady(o)&&(o.pp?.tpl!=='std');
 async function ensureGuide(o){if(!o||GUIDE_LOADED.has(o.id))return;GUIDE_LOADED.add(o.id);
   if(MODE!=='db'){const g=LS.get('tm4_guide_'+o.id,null);if(g)GUIDES[o.id]=g;return}
-  try{const s=await DB.doc('guides/'+o.id).get();if(s.exists){GUIDES[o.id]=s.data();if(cur===o.id&&!aiCtl&&!trCtl&&(page==='proposal'||page==='details'))R[page]()}}catch(e){}}
+  try{const s=await DB.doc('guides/'+o.id).get();if(s.exists){GUIDES[o.id]=s.data();if(cur===o.id&&!aiCtl&&!trCtl&&(page==='proposal'||page==='details'||page==='analyzer'))R[page]()}}catch(e){}}
 async function saveGuide(id,g){GUIDES[id]=g;GUIDE_LOADED.add(id);if(MODE!=='db'){LS.set('tm4_guide_'+id,g);return true}
   try{await DB.doc('guides/'+id).set(g);return true}catch(e){dbErr(e);return false}}
 async function dropGuide(id){delete GUIDES[id];if(MODE!=='db'){try{localStorage.removeItem('tm4_guide_'+id)}catch(e){}return}try{await DB.doc('guides/'+id).delete()}catch(e){dbErr(e)}}
@@ -3038,8 +3038,22 @@ ${JSON.stringify(profileForAI())}
     bindGuide(o)};
   // كارت الدليل بينادي R.proposal بعد الرفع أو القراية: لو إحنا في صفحة الفرصة نحدّثها هي
   const _rpG=R.proposal;R.proposal=function(){if(page==='details'&&$('gdDet')){R.details();return}return _rpG.apply(this,arguments)};
-  // محلل الدعوات: توضيح إنه للدعوات الجديدة بس
-  const _anG=R.analyzer;R.analyzer=function(){_anG.apply(this,arguments);const ph=$('analyzer')&&$('analyzer').querySelector('.ph');if(!ph)return;
-    ph.insertAdjacentHTML('afterend',`<div class="note" style="margin-bottom:12px"><b>الفرصة موجودة على المنصة؟</b> مش محتاج تحللها هنا. افتحها من «الفرص»، وفي صفحتها هتلاقي «تحليل الدعوة» ترفع فيه الدليل أو نموذج التقديم. المحلل هنا لدعوة جديدة مش موجودة على المنصة.</div>`)};
+  // محلل الدعوات: اختيار فرصة موجودة على المنصة وتحليل دعوتها من هنا، أو لصق دعوة جديدة تحت
+  const _anG=R.analyzer;R.analyzer=function(){_anG.apply(this,arguments);const A=$('analyzer');const ph=A&&A.querySelector('.ph');if(!ph)return;
+    document.querySelectorAll('#proposal #guideCard, #details #gdDet').forEach(x=>x.remove());
+    const pp=ph.querySelector('p');if(pp)pp.textContent='اختار فرصة من المنصة وارفع دليل دعوتها، أو الصق نص دعوة جديدة، والمنصة تطلع المطلوب منها وتقيس توافقها مع بروفايل الجمعية';if(!OPPS.length)return;if(!OBY(cur))cur=OPPS[0].id;const o=OBY(cur);ensureGuide(o);const spec=specOf(o);
+    const box=document.createElement('div');box.id='gdAn';box.className='card';box.style.marginBottom='14px';
+    box.innerHTML=`<div class="sec-t"><h3>${ic('doc')}تحليل دعوة فرصة موجودة على المنصة</h3></div>
+      <div class="toolbar" style="margin:0 0 12px;align-items:center"><label for="anOpp" class="muted">الفرصة:</label><select class="inp" id="anOpp" style="max-width:460px;flex:1" aria-label="اختار الفرصة">${OPPS.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.t)} · ${esc(x.d)}${specOf(x)?' ✅':''}</option>`).join('')}</select><button class="btn line" data-go="details">افتح صفحة الفرصة</button></div>
+      <div class="note" style="margin:0 0 10px">${spec?'✅ دعوة الفرصة دي متحللة، والمقترح هيتكتب عليها. تقدر تعيد القراية أو تستبدل الدليل.':'اختار الفرصة، وبعدين ارفع دليل الدعوة أو نموذج التقديم (PDF أو Word) أو الصق نصه، والمنصة هتطلع الأقسام المطلوبة ومعايير التقييم وحدود الطول والتكاليف المقبولة.'}</div>
+      <div id="gdAnCard">${guideCard(o)}</div>`;
+    ph.insertAdjacentElement('afterend',box);
+    box.insertAdjacentHTML('afterend',`<div class="note" style="margin-bottom:12px"><b>دعوة جديدة مش موجودة على المنصة؟</b> الصق نصها تحت.</div>`);
+    const c=box.querySelector('#guideCard');if(c){c.style.margin='0';c.style.boxShadow='none';c.style.border='0';c.style.padding='0';const h=c.querySelector('.sec-t');if(h)h.remove()}
+    const sel=$('anOpp');sel.onchange=()=>go('analyzer',sel.value);
+    const dg=box.querySelector('[data-go="details"]');if(dg)dg.onclick=e=>{e.preventDefault();go('details',o.id)};
+    bindGuide(o)};
+  // الكارت بينادي R.proposal بعد الرفع أو القراية: لو إحنا في المحلل نحدّثه هو
+  const _rpA=R.proposal;R.proposal=function(){if(page==='analyzer'&&$('gdAn')){R.analyzer();return}return _rpA.apply(this,arguments)};
 })();
 </script>
