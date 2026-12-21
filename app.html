@@ -702,7 +702,7 @@ function buildProposal(o){const pr=propParams(o),outs=outcomesFor(pr),d=dims(o),
   <h3>الخبرات السابقة ذات الصلة</h3>${tbl(['المشروع','الجهة الممولة','الفترة','الميزانية (جنيه)','المستفيدون','أبرز النتائج'],(rel.length?rel:P.projects).map(p=>[esc(p.title),esc(p.donor),`${p.from}–${p.to}`,num(p.budget),num(p.ben),esc(p.results)]))}
   <h3>القدرات المؤسسية</h3><ul><li>الإدارة المالية: ${esc(P.systems.finance)}</li><li>المتابعة والتقييم: ${esc(P.systems.me)}</li><li>المشتريات: ${esc(P.systems.procurement)}</li><li>متوسط الميزانية السنوية خلال آخر ثلاث سنوات: ${money(avgBudget(),'جنيه')}</li></ul>`);
   h+=S(3,'تحليل السياق والمشكلة',`<p>${esc(lib0.prob)}${pr.themes[1]&&LIB[pr.themes[1]]?' '+esc(LIB[pr.themes[1]].prob):''}</p>
-  <p>في محافظات ${esc(pr.govs.join(' و'))} تحديدا، ${PH(`مؤشر إحصائي حديث عن ${(lib0&&pr.themes[0])||'المجال'} في ${pr.govs.join(' و')||'مصر'} من مصدر رسمي (الجهاز المركزي للتعبئة العامة والإحصاء أو وكالات الأمم المتحدة) مع السنة`)}. ومن خلال عمل الجمعية الميداني، رصدت ${esc(P.short||'الجمعية')} ${PH('أضف ملاحظات ميدانية أو نتائج تقييم احتياجات أجرتها الجمعية')}.</p>
+  <p>في محافظات ${esc(pr.govs.join(' و'))} تحديدا، ${(window.FP_statsLine&&window.FP_statsLine(pr))||PH(`مؤشر إحصائي حديث عن ${(lib0&&pr.themes[0])||'المجال'} في ${pr.govs.join(' و')||'مصر'} من مصدر رسمي (الجهاز المركزي للتعبئة العامة والإحصاء أو وكالات الأمم المتحدة) مع السنة`)}. ومن خلال عمل الجمعية الميداني، رصدت ${esc(P.short||'الجمعية')} ${PH('أضف ملاحظات ميدانية أو نتائج تقييم احتياجات أجرتها الجمعية')}.</p>
   <p>يستجيب المشروع لأولويات ${esc(o.d)} المعلنة في الدعوة: ${esc(o.sum)}</p>`);
   h+=S(4,'الفئات المستهدفة ومعايير الاختيار',`<p>يستهدف المشروع ${num(pr.ben)} مستفيدا ومستفيدة بشكل مباشر من ${esc(pr.groups.join(' و'))} في ${esc(pr.govs.join('، '))}، مع مراعاة ألا تقل نسبة النساء عن 50% (مستهدف)، ونحو ${num((+pr.ben||0)*4)} مستفيد غير مباشر (على أساس 4 أفراد للأسرة) من أسرهم ومجتمعاتهم.</p>
   <ul><li>الإقامة في نطاق المشروع الجغرافي.</li><li>الانتماء للفئة المستهدفة وفق استمارة تقييم موحدة.</li><li>أولوية للأكثر احتياجًا وفق معايير معلنة وشفافة.</li><li>الاستفادة من قاعدة بيانات المستفيدين لدى الجمعية لتجنب الازدواجية.</li></ul>`);
@@ -1858,7 +1858,7 @@ const _propIdea=R.proposal;R.proposal=()=>{_propIdea();const o=OBY(cur);if(!o)re
 const NO_INVENT=`
 
 قواعد إضافية ملزمة (ليها الأولوية على أي قاعدة فوق):
-أ. ممنوع تكتب أي رقم أو نسبة أو إحصاء أو مبلغ أو تاريخ من عندك. المسموح: الأرقام الموجودة حرفيا في بروفايل الجمعية، أو بيانات الفرصة، أو معطيات المقترح، أو الفكرة المعتمدة وتجربة الجمعية، أو «الأرقام التخطيطية» المحسوبة تحت (دي مستهدفات وخطة، مش حقائق، فاستخدمها في المستهدفات وأعداد المجموعات والجلسات والمستفيدين غير المباشرين). أي حقيقة أو إحصاء عن الواقع (نسب البطالة أو الفقر أو الأمية في المحافظة، أرقام من دراسات) وأي رقم داخلي للجمعية مش موجود في البيانات اكتب مكانه علامة بالشكل ده بالظبط: [[وصف الرقم المطلوب ومصدره المقترح]]. اكتب العلامات للحقائق المهمة بس، ومتكررش نفس العلامة بصيغ مختلفة: استخدم نفس النص بالظبط لو نفس المعلومة اتكررت.
+أ. ممنوع تكتب أي رقم أو نسبة أو إحصاء أو مبلغ أو تاريخ من عندك. المسموح: الأرقام الموجودة حرفيا في بروفايل الجمعية، أو بيانات الفرصة، أو معطيات المقترح، أو الفكرة المعتمدة وتجربة الجمعية، أو «الإحصاءات الرسمية المنشورة» المذكورة تحت بمصدرها وسنتها، أو «الأرقام التخطيطية» المحسوبة تحت (دي مستهدفات وخطة، مش حقائق، فاستخدمها في المستهدفات وأعداد المجموعات والجلسات والمستفيدين غير المباشرين). أي حقيقة أو إحصاء عن الواقع (نسب البطالة أو الفقر أو الأمية في المحافظة، أرقام من دراسات) وأي رقم داخلي للجمعية مش موجود في البيانات اكتب مكانه علامة بالشكل ده بالظبط: [[وصف الرقم المطلوب ومصدره المقترح]]. اكتب العلامات للحقائق المهمة بس، ومتكررش نفس العلامة بصيغ مختلفة: استخدم نفس النص بالظبط لو نفس المعلومة اتكررت.
 ب. في الإطار المنطقي: خانة المستهدف تتكتب من الأرقام التخطيطية. وخانة خط الأساس تتكتب «يُحدد في المسح القبلي (الشهر الأول)» إلا لو الرقم موجود في البيانات، من غير علامات.
 ج. متذكرش دراسة أو تقرير أو جهة أو شريك أو اسم شخص مش موجود في البيانات. لو محتاج مصدر اكتب [[ضع المصدر من بياناتكم: ...]].
 د. المقترح ده لازم يبان إنه مكتوب للجمعية دي بس: كل فقرة لازم يبقى فيها تفصيلة خاصة بيها (اسمها، أو محافظاتها وقراها، أو مشروع سابق ليها، أو شريك، أو رقم من بياناتها، أو حاجة من تجربتها المكتوبة في الفكرة المعتمدة)، واستخدم كلماتها وتعبيراتها من الفكرة المعتمدة.
@@ -1911,6 +1911,42 @@ function allowedNums(o){const pr=propParams(o),a=typeof approvedIdea==='function
   add(pr.amount);add(pr.ben);add(pr.dur);if(pn){Object.values(pn).forEach(add);[80,70,PLAN_HH,PLAN_GRP,PLAN_SESS,1].forEach(add)}if(typeof avgBudget==='function')try{add(avgBudget())}catch(e){}const cf=+(pr.cof??o.cof)||0;if(cf<100)add(pr.amount/(1-cf/100));for(let k=1;k<=6;k++)add(pr.ben/k);add(new Date().getFullYear());add(new Date().getFullYear()+1);
   if(typeof bTotals==='function'&&o.bud){try{const T=bTotals(o.bud);Object.values(T).forEach(v=>{if(typeof v==='number')add(v)})}catch(e){}}
   return s}
+// ---------- قاعدة الإحصاءات الرسمية (stats.json): أرقام عامة بمصدرها تتحط مجانا بدل الخانات الصفرا ----------
+window.FP_STATS_DB=null;fetch('stats.json?v=20261222').then(r=>r.ok?r.json():null).then(j=>{window.FP_STATS_DB=j}).catch(()=>{});
+const ST_THEME={'توظيف':['unemp','unemp_f','poverty'],'شباب':['unemp','poverty','illit'],'ريادة أعمال':['unemp','unemp_f','poverty'],'المرأة':['unemp_f','illit_f','poverty'],'تعليم':['illit','dropout','poverty'],'طفولة':['dropout','anemia','vacc'],'صحة':['anemia','vacc','poverty'],'حماية اجتماعية':['poverty','illit','unemp'],'تنمية محلية':['poverty','sewage','water'],'بيئة':['sewage','water','poverty'],'ذوو الإعاقة':['disab','poverty','illit'],'حوكمة':['poverty','illit','unemp'],'مهارات حياتية':['unemp','illit','poverty']};
+const ST_EXTRA={'المرأة':['fgm_w','unmet'],'طفولة':['fgm_g'],'صحة':['unmet']};
+const stInd=k=>((window.FP_STATS_DB||{}).inds||[]).find(x=>x.k===k);
+const stFmt=(v,ind)=>ind.unit==='نسمة'?num(v)+' نسمة':String(v).replace(/\.0$/,'')+'%';
+function stSentence(k,govs){const ind=stInd(k);if(!ind)return '';const db=window.FP_STATS_DB;const parts=[];
+  (govs||[]).slice(0,4).forEach(g=>{if(ind.v[g]!=null)parts.push(`${stFmt(ind.v[g],ind)} في ${g}`)});
+  let fr='';if(k==='poverty'&&db.frontierPoverty){const fg=(govs||[]).filter(g=>db.frontierPoverty.govs.includes(g)&&ind.v[g]==null);if(fg.length)fr=`${db.frontierPoverty.value}% في محافظات الحدود مجتمعة`}
+  if(fr)parts.push(fr);
+  const nat=ind.nat!=null?`${parts.length?'مقابل ':''}${stFmt(ind.nat,ind)} على مستوى الجمهورية`:'';
+  if(!parts.length&&!nat)return '';
+  return `${ind.name} ${parts.join(' و')}${parts.length&&nat?'، ':''}${nat} (${ind.src}، ${ind.year})`}
+function stKeysFor(pr){const th=pr.themes||[];const out=[];th.forEach(t=>(ST_THEME[t]||[]).forEach(k=>{if(!out.includes(k))out.push(k)}));if(!out.length)out.push('poverty','unemp','illit');return out}
+window.FP_statsLine=function(pr){if(!window.FP_STATS_DB)return '';const L=stKeysFor(pr).slice(0,3).map(k=>stSentence(k,pr.govs)).filter(Boolean);
+  return L.length?esc('تشير أحدث البيانات الرسمية المنشورة إلى: '+L.join('؛ ')):''};
+function stValsFor(pr){const db=window.FP_STATS_DB;if(!db)return [];const v=[];(db.inds||[]).forEach(i=>{if(i.nat!=null)v.push(i.nat);(pr.govs||[]).forEach(g=>{if(i.v[g]!=null)v.push(i.v[g])})});if(db.frontierPoverty)v.push(db.frontierPoverty.value);return v}
+const STATS_TXT=o=>{if(!window.FP_STATS_DB)return '';const pr=propParams(o);const th=pr.themes||[];const ks=stKeysFor(pr);th.forEach(t=>(ST_EXTRA[t]||[]).forEach(k=>{if(!ks.includes(k))ks.push(k)}));
+  const L=ks.map(k=>stSentence(k,pr.govs)).filter(Boolean);if(!L.length)return '';
+  return `
+
+إحصاءات رسمية منشورة لمحافظات المشروع (مسموح تستخدمها حرفيا مع ذكر المصدر والسنة، واستخدمها في تحليل السياق بدل علامة [[...]] للإحصاءات العامة):
+${L.map(x=>'- '+x).join('\n')}
+أي إحصاء عام تاني مش في القائمة دي يتساب علامة [[...]].`};
+{const _apS=aiPrompt;aiPrompt=function(o,keys,prev){return _apS(o,keys,prev)+STATS_TXT(o)};
+ if(typeof donorPrompt==='function'){const _dpS=donorPrompt;donorPrompt=function(o,items,prev){return _dpS(o,items,prev)+STATS_TXT(o)}}
+ const _anS=allowedNums;allowedNums=function(o){const s=_anS(o);stValsFor(propParams(o)).forEach(v=>{s.add(String(v));s.add(String(Math.round(v)))});return s}}
+// خانات الاستكمال: لو الخانة بتسأل عن إحصاء عام نملاها من القاعدة
+const ST_KW=[[/فقر/,['poverty']],[/بطال|تشغيل|فرص عمل/,['unemp']],[/أمي[ةه]|الأمية/,['illit']],[/تسرب/,['dropout']],[/إعاق/,['disab']],[/مياه|مياة/,['water']],[/صرف/,['sewage']],[/أنيميا|فقر الدم/,['anemia']],[/تطعيم/,['vacc']],[/تنظيم الأسرة|الصحة الإنجابية/,['unmet']],[/ختان/,['fgm_w','fgm_g']],[/عدد السكان|تعداد/,['pop']]];
+window.FP_statsFill=function(k,pr){if(!window.FP_STATS_DB)return null;if(/بياناتكم|جمعيتكم|الجمعية|المسح القبلي|ميداني/.test(k))return null;
+  let ks=[];ST_KW.forEach(([re,a])=>{if(re.test(k))a.forEach(x=>{if(!ks.includes(x))ks.push(x)})});
+  if(ks.includes('unemp')&&/نساء|إناث|المرأة|السيدات/.test(k))ks.push('unemp_f');if(ks.includes('illit')&&/نساء|إناث|المرأة|السيدات/.test(k))ks=ks.map(x=>x==='illit'?'illit_f':x);
+  if(!ks.length){if(!/إحصا|مؤشر|مصدر رسمي|الجهاز المركزي/.test(k))return null;ks=stKeysFor(pr).slice(0,3)}
+  const L=ks.map(x=>stSentence(x,pr.govs)).filter(Boolean);if(!L.length)return null;const i0=stInd(ks[0]);
+  return {value:L.join('؛ '),src:{url:i0.url,source:i0.src.split(' – ')[0],year:i0.year}}};
+
 function qualityScan(o){const pa=$('paper');if(!pa)return null;const toks=specTokens(o),okN=allowedNums(o);const gen=[],nums=[];let total=0;
   pa.querySelectorAll('p,li').forEach(el=>{if(el.closest('.cover')||el.querySelector('p,li'))return;
     const clone=el.cloneNode(true);clone.querySelectorAll('.ph-hint').forEach(x=>x.remove());const txt=clone.textContent.replace(/\s+/g,' ').trim();
@@ -2462,10 +2498,10 @@ const phList=o=>{if(!o.prop)return [];const d=document.createElement('div');d.in
   d.querySelectorAll('.ph-hint').forEach(s=>{const k=s.textContent.replace(/^\[+|\]+$/g,'').trim();if(!k)return;const sec=s.closest('section')?.querySelector('h2')?.textContent.trim()||'';
     if(!m.has(k))m.set(k,{k,n:0,sec});m.get(k).n++});return [...m.values()]};
 let fillOpen=false;const FILL_SUG={},FILL_SUG_SRC={};
-function fillHTML(o){const L=phList(o);if(!L.length)return '<div class="card"><b>✅ مفيش بيانات ناقصة في المقترح</b></div>';
+function fillHTML(o){const L=phList(o);if(window.FP_statsFill){const pr=propParams(o);L.forEach(x=>{if(FILL_SUG[x.k]&&!(FILL_SUG_SRC[x.k]||{}).base)return;const r=window.FP_statsFill(x.k,pr);if(r){FILL_SUG[x.k]=r.value;FILL_SUG_SRC[x.k]=Object.assign({base:1},r.src)}else if((FILL_SUG_SRC[x.k]||{}).base){delete FILL_SUG[x.k];delete FILL_SUG_SRC[x.k]}})}if(!L.length)return '<div class="card"><b>✅ مفيش بيانات ناقصة في المقترح</b></div>';
   return `<div class="card" id="fillBox"><div class="sec-t"><h3>📝 استكمل البيانات الناقصة (${L.length})</h3><button class="btn line" id="fillClose">قفل</button></div>
    <p class="muted" style="margin-top:0">اكتب المعلومة الحقيقية من بيانات جمعيتكم. اللي مش عارفه دلوقتي سيبه فاضي ويفضل متعلّم في المقترح. الإجابة بتتحط في كل الأماكن اللي فيها نفس السؤال.</p>
-   ${window.FP_STATS?`<div class="toolbar" style="margin:0 0 10px"><button class="btn soft" id="fillStats">🔎 هات الإحصاءات العامة من مصادر رسمية</button><span class="muted" id="fillStatsSt" style="font-size:13px">بيدور على أرقام زي البطالة والفقر والسكان في محافظاتكم، وبيكتب المصدر والسنة. راجعوها قبل التطبيق.</span></div>`:''}
+   ${window.FP_STATS?`<div class="toolbar" style="margin:0 0 10px"><button class="btn soft" id="fillStats">🔎 دوّر على إحصاءات تانية في الإنترنت</button><span class="muted" id="fillStatsSt" style="font-size:13px">الإحصاءات الأساسية (الفقر، البطالة، الأمية، الصحة...) بتتملى لوحدها من قاعدة رسمية. الزرار ده للأرقام اللي مش فيها، وبيكتب المصدر والسنة. راجعوها قبل التطبيق.</span></div>`:''}
    <div class="form">${L.map((x,i)=>{const pre=FILL_SUG[x.k]||((P.facts||[]).find(f=>f.q===x.k)||{}).a||'';const sg=FILL_SUG_SRC[x.k];return `<div class="field full"><label for="fl${i}">${esc(x.k)}${x.n>1?` <span class="muted">(${x.n} أماكن)</span>`:''}${x.sec?` <span class="muted">· ${esc(x.sec)}</span>`:''}</label><input id="fl${i}" data-k="${esc(x.k)}" value="${esc(pre)}">${sg?`<small class="muted">من: <a href="${esc(sg.url)}" target="_blank" rel="noopener">${esc(sg.source||hostOf(sg.url))}${sg.year?' ('+esc(sg.year)+')':''} ↗</a>. راجعوه قبل التطبيق</small>`:''}</div>`}).join('')}</div>
    <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="flKeep" checked> احفظ الإجابات في بيانات الجمعية علشان المقترحات الجاية</label>
    <div class="toolbar"><button class="btn" id="fillApply">طبّق على المقترح</button></div></div>`}
