@@ -101,6 +101,16 @@ async function claude({model,maxTok,system,prompt,signal,onDelta}){
   return {text,stop,usage};
 }
 
+// إحصاءات عامة من مصادر رسمية بالبحث على الإنترنت (Claude web search). من غير streaming.
+const STATS_SYS='You research public statistics for Egyptian NGO proposals. Use the web search tool. Only report a figure you found on an official or reputable source page (CAPMAS / الجهاز المركزي للتعبئة العامة والإحصاء, Egyptian ministries, UN agencies, World Bank, ILO, WHO, UNICEF, peer-reviewed or well-known research). Never estimate, round up or invent. If not found reliably, omit the item. Reply at the end with exactly one JSON object and nothing after it. Never mention Claude, Anthropic, AI or a model.';
+async function claudeWeb({model,prompt,signal}){
+  const r=await fetch(BASE+'/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':KEY.value(),'anthropic-version':'2023-06-01'},
+    body:JSON.stringify({model,max_tokens:6000,system:STATS_SYS,tools:[{type:'web_search_20250305',name:'web_search',max_uses:6}],messages:[{role:'user',content:prompt}]})});
+  if(!r.ok){const t=await r.text();console.error('anthropic-web',r.status,t.slice(0,500));throw new Error(r.status===429||r.status===529?'الخدمة عليها ضغط دلوقتي. جرب كمان دقيقة':'البحث عن الإحصاءات مش متاح دلوقتي ('+r.status+')')}
+  const j=await r.json();const text=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
+  const searches=(j.usage&&j.usage.server_tool_use&&j.usage.server_tool_use.web_search_requests)||0;
+  return {text,usage:j.usage||{},searches}}
+
 function parseJSON(t){let s=String(t).trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
   try{return JSON.parse(s)}catch(e){}
   const a=Math.min(...['{','['].map(c=>{const k=s.indexOf(c);return k<0?Infinity:k}));const b=Math.max(s.lastIndexOf('}'),s.lastIndexOf(']'));
@@ -116,6 +126,22 @@ exports.fpai=onRequest({secrets:[KEY],region:'us-central1',cors:ORIGINS.concat(p
   if(prompt.length>MAX_PROMPT)return bad(res,413,'النص طويل جدًا. قلل حجم المستندات المرفوعة');
   try{const capMsg=await checkCap(me);if(capMsg)return bad(res,429,capMsg)}catch(e){console.error('cap',e)}
   const model=MODELS[tier],ctl=new AbortController();res.on('close',()=>{if(!res.writableEnded)ctl.abort()});
+  if(mode==='stats'){// البحث عن إحصاءات عامة للخانات الصفرا: الرد اقتراحات بالمصدر، والجمعية بتراجع وتطبق
+    let keys=Array.isArray(req.body.keys)?req.body.keys.map(k=>String(k).slice(0,300)).filter(Boolean).slice(0,15):[];if(!keys.length)return bad(res,400,'مفيش خانات');
+    const ctx=String(req.body.ctx||'').slice(0,1500);
+    const p=`Context of the project (Egypt): ${ctx}
+
+Below are placeholders from an NGO proposal. Some ask for PUBLIC statistics (e.g. unemployment, poverty, literacy, population, health indicators for Egypt or a governorate). Others ask for the NGO's own internal data (its staff, its past results, its partners, its surveys) — SKIP those entirely.
+For each public-statistic placeholder, search the web and find the most recent reliable figure. Prefer governorate-level data when the placeholder names a governorate, else national data, and say which level.
+Return JSON: {"items":[{"k":"<the placeholder text exactly as given>","value":"<one short Arabic sentence stating the figure, e.g. بلغ معدل البطالة في مصر 6.4% عام 2025>","source":"<publisher name in Arabic or English>","year":"<year of the data>","url":"<the exact page URL where you found it>"}]}
+Placeholders:
+${keys.map((k,i)=>`${i+1}. ${k}`).join('\n')}`;
+    try{const out=await claudeWeb({model:MODELS.std,prompt:p,signal:ctl.signal});
+      await logUsage(me.orgId,'std',MODELS.std,out.usage,task||'stats');
+      let data;try{data=parseJSON(out.text.slice(out.text.lastIndexOf('{"items"')>=0?out.text.lastIndexOf('{"items"'):0))}catch(e){data={items:[]}}
+      const set=new Set(keys);const items=(Array.isArray(data&&data.items)?data.items:[]).map(x=>({k:String(x.k||''),value:String(x.value||'').slice(0,400),source:String(x.source||'').slice(0,160),year:String(x.year||'').slice(0,12),url:String(x.url||'').slice(0,500)}))
+        .filter(x=>set.has(x.k)&&x.value&&/^https?:\/\//.test(x.url));
+      return res.json({data:{items,searches:out.searches}})}catch(e){if(ctl.signal.aborted)return;return bad(res,502,e.message)}}
   if(mode==='json'){
     try{const out=await claude({model,maxTok:MAXTOK[tier],system:JSON_SYS,prompt,signal:ctl.signal});await logUsage(me.orgId,tier,model,out.usage,task);
       let data;try{data=parseJSON(out.text)}catch(e){return bad(res,502,'الرد ما كانش بالشكل المطلوب. جرب تاني')}
