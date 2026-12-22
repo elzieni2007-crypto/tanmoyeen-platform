@@ -1163,7 +1163,7 @@ async function translateProposal(o){const status=t=>{const s=$('trSt');if(s)s.te
       // retry once for segments that came back missing
       const miss=idx.filter(i=>out[i]===strs[i]&&/[؀-ۿ]/.test(strs[i]));
       if(miss.length&&miss.length<idx.length){try{apply(await translateChunk(strs,miss,trCtl.signal,null),miss)}catch(e){if(e&&e.code==='cancelled')throw e;lastErr=e}}
-      render()}
+      {const h=render();o.propEn={html:h,at:Date.now(),from,src:o.prop.html,partial:true};saveEn(o)}}
     const left=strs.filter((s,i)=>out[i]===s).length;
     o.propEn={html:render(),at:Date.now(),from};saveEn(o);toast('النسخة الإنجليزية جاهزة');trCtl=null;R.proposal();
     status(left?`اكتملت الترجمة، وبقيت ${left} فقرة بالعربية${lastErr?` (${lastErr.code||'خطأ'})`:''}. اضغط «أعد الترجمة» أو عدّلها يدويًا.`:'اكتملت الترجمة. راجع المصطلحات والأجزاء المظللة بالأصفر.')}
@@ -2489,7 +2489,7 @@ translateChunk=async function(strs,idx,signal,onPart){if(!TR_MEM)return _trChunk
 const _trProp=translateProposal;
 translateProposal=async function(o){TR_MEM=trMemory(o);const srcNow=o.prop.html;const t0=Date.now();
   try{await _trProp(o)}finally{TR_MEM=null;if(o.propEn&&o.propEn.at>=t0){o.propEn.src=srcNow;saveEn(o)}}};
-saveEn=function(o){if(MODE==='db')DB.doc('proposals/'+o.id+'-en').set({html:o.propEn.html,at:o.propEn.at,from:o.propEn.from||0,src:o.propEn.src||''}).catch(dbErr);else saveO()};
+saveEn=function(o){if(MODE==='db')DB.doc('proposals/'+o.id+'-en').set({html:o.propEn.html,at:o.propEn.at,from:o.propEn.from||0,src:o.propEn.src||'',partial:!!o.propEn.partial}).catch(dbErr);else saveO()};
 
 // ---------- 3) استكمال البيانات الناقصة ----------
 // كل علامة [[…]] في المقترح بتظهر كسؤال في فورم واحد. الإجابة بتتحط مكان كل العلامات اللي بنفس النص،
@@ -2562,7 +2562,7 @@ async function boot(){renderNav();
     db.collection('opps').onSnapshot(q=>{const byId={};OPPS.forEach(o=>byId[o.id]=o);
       // keep object identity so open pages and running AI writes keep pointing at live records
       OPPS=q.docs.map(d=>{const data=fixOpp(clone(d.data()));data.id=d.id;delete data._propLoaded;const s=JSON.stringify(oppBody(data));let o=byId[d.id];
-        if(o){if(_saved[d.id]!==s){const keep={prop:o.prop,_propLoaded:o._propLoaded,cn:o.cn};Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,data);if(keep.prop)o.prop=keep.prop;if(keep.cn)o.cn=keep.cn;if(keep._propLoaded)o._propLoaded=true}}else o=data;
+        if(o){if(_saved[d.id]!==s){const keep={prop:o.prop,propEn:o.propEn,_propLoaded:o._propLoaded,cn:o.cn};Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,data);if(keep.prop)o.prop=keep.prop;if(keep.propEn)o.propEn=keep.propEn;if(keep.cn)o.cn=keep.cn;if(keep._propLoaded)o._propLoaded=true}}else o=data;
         _saved[d.id]=JSON.stringify(oppBody(o));return o});
       if(!OPPS.find(o=>o.id===cur))cur=OPPS[0]?.id||'';
       if(first||!['profile','proposal','analyzer'].includes(page))R[page]();first=false},e=>{toast('انقطع الاتصال بالبيانات المشتركة. أعد تحميل الصفحة')});
@@ -3055,5 +3055,18 @@ ${JSON.stringify(profileForAI())}
     bindGuide(o)};
   // الكارت بينادي R.proposal بعد الرفع أو القراية: لو إحنا في المحلل نحدّثه هو
   const _rpA=R.proposal;R.proposal=function(){if(page==='analyzer'&&$('gdAn')){R.analyzer();return}return _rpA.apply(this,arguments)};
+  // الكتابة والترجمة شغالين في الخلفية: التنقل بين الصفحات مايوقفهمش ولا يبدأهم من الأول، واللي بيتكتب بيتحفظ أول بأول
+  let LIVE=null;
+  const liveW=fn=>async function(o){const el=$('paper');if(!el)return fn.apply(this,arguments);LIVE={el,oid:o.id};
+    const iv=setInterval(()=>{if(!LIVE||!el.innerHTML)return;o.prop=Object.assign({},o.prop,{html:el.innerHTML,upd:Date.now(),mode:'ai',_dirty:true});saveO()},10000);
+    try{return await fn.apply(this,arguments)}finally{clearInterval(iv);LIVE=null;if(page==='proposal'&&cur===o.id&&propTab==='ar'&&$('paper')!==el)R.proposal()}};
+  aiWrite=liveW(aiWrite);aiWriteDonor=liveW(aiWriteDonor);
+  const _rpLive=R.proposal;R.proposal=function(){_rpLive.apply(this,arguments);if(page!=='proposal')return;const o=OBY(cur);if(!o)return;
+    if(LIVE&&LIVE.oid===o.id&&aiCtl){if(propTab==='ar'){const np=$('paper');if(np&&np!==LIVE.el)np.replaceWith(LIVE.el)}
+      ['aiBtn','genBtn'].forEach(i=>{const b=$(i);if(b)b.disabled=true});const sp=$('aiStop');if(sp){sp.hidden=false;sp.onclick=()=>aiCtl?.abort()}
+      const st=$('aiSt');if(st)st.textContent='لسه بيكتب… تقدر تتنقل بين الصفحات وترجع، واللي بيتكتب بيتحفظ أول بأول.'}
+    if(trCtl){const tb=$('trBtn');if(tb)tb.disabled=true;const ts=$('trStop');if(ts){ts.hidden=false;ts.onclick=()=>trCtl?.abort()}const t=$('trSt');if(t&&!t.textContent.trim())t.textContent='لسه بيترجم… اللي اتترجم بيتحفظ أول بأول.'}
+    else if(o.propEn&&o.propEn.partial&&!propChanged(o)){const tb=$('trBtn');if(tb){tb.innerHTML=tb.innerHTML.replace(/أعد الترجمة|ترجم المقترح للإنجليزية/,'كمّل الترجمة');tb.classList.remove('soft')}
+      const t=$('trSt');if(t&&!t.textContent.trim())t.textContent='الترجمة وقفت قبل ما تخلص. «كمّل الترجمة» هتترجم الباقي بس.'}};
 })();
 </script>
