@@ -271,7 +271,7 @@ body{background:var(--bg)}
 .nav button.active{background:var(--side-on);color:var(--side-on-ink);font-weight:700}
 .nav button.active svg{opacity:1;color:var(--accent)}
 .me{border-top:1px solid var(--line)}
-.sup-mail{display:block;padding:8px 16px 14px;font-size:12px;color:var(--muted,#5b6b80);text-decoration:none;word-break:break-all}.sup-mail:hover{text-decoration:underline}
+.sup-mail{display:block;padding:4px 16px 8px;font-size:12px;color:var(--muted,#5b6b80);text-decoration:none;word-break:break-all}.sup-mail:hover{text-decoration:underline}
 .me b{color:var(--ink)}.me span{color:var(--muted)}
 .av{background:var(--accent);color:var(--accent-ink)}
 .main{padding-block:30px 60px}
@@ -371,6 +371,8 @@ body{background:var(--bg)}
   </div>
   <nav class="nav" id="nav"></nav>
   <div class="me"><div class="av" id="meAv">ج</div><div><b id="meName">—</b><span id="meRole">—</span></div></div>
+  <a class="sup-mail" href="http://tanmoyeenmasr.com/" target="_blank" rel="noopener">🌐 موقع تنمويين مصر ← <span dir="ltr">tanmoyeenmasr.com</span></a>
+  <span class="sup-mail">🛒 منصة التوريدات والاستشارات (قريبا)</span>
   <a class="sup-mail" href="mailto:support@tanmoyeenmasr.com" dir="ltr" title="الدعم الفني">✉️ support@tanmoyeenmasr.com</a>
 </aside>
 <main class="main"><div class="wrap">
@@ -3056,6 +3058,10 @@ ${JSON.stringify(profileForAI())}
     const dg=box.querySelector('[data-go="details"]');if(dg)dg.onclick=e=>{e.preventDefault();go('details',o.id)};
     bindGuide(o)};
   // الكارت بينادي R.proposal بعد الرفع أو القراية: لو إحنا في المحلل نحدّثه هو
+  // لوحة التحكم: لينكات منظومة تنمويين مصر مكتوبة صريحة بسهم، عشان تبقى سهلة على الكل
+  const _dashEco=R.dash;R.dash=function(){_dashEco.apply(this,arguments);const D=$('dash');if(!D||D.querySelector('#ecoLinks'))return;
+    const row=(ic,t,d,u,lbl)=>`<a href="${u}" target="_blank" rel="noopener" style="display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;background:#fff"><span style="font-size:26px">${ic}</span><span style="flex:1;min-width:0"><b style="display:block;color:var(--navy,#1c355f)">${t}</b><small class="muted" style="display:block">${d}</small><span style="display:inline-block;margin-top:6px;font-weight:800;color:#0a6fa6">اضغط هنا ← <span dir="ltr" style="text-decoration:underline">${lbl}</span></span></span></a>`;
+    D.insertAdjacentHTML('beforeend',`<div class="card" id="ecoLinks" style="margin-top:16px"><div class="sec-t"><h3>منظومة تنمويين مصر</h3></div><div style="margin-bottom:12px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"><img src="suppliers-banner.webp" srcset="suppliers-banner-800.webp 800w, suppliers-banner.webp 1600w" sizes="(max-width:700px) 100vw, 900px" alt="منصة تنمويين مصر للتوريدات والاستشارات: اطلب، قارن، واختار" loading="lazy" style="display:block;width:100%;height:auto"></div><div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div style="display:flex;gap:12px;align-items:center;padding:14px;border:1px dashed var(--line);border-radius:14px;background:#f8fafc"><span style="font-size:26px">🛒</span><span style="flex:1"><b style="display:block;color:var(--navy,#1c355f)">منصة التوريدات والاستشارات (مجانا للجمعيات)</b><small class="muted" style="display:block">اطلبوا عروض أسعار من موردين في نشاطكم ومحافظتكم، وقارنوها، وطلعوا ملف شراء كامل للممول</small><span style="display:inline-block;margin-top:6px;font-weight:800;color:#b45309">قريبا</span></span></div>${row('🌐','موقع تنمويين مصر','كل منصات تنمويين مصر والوظائف والمسابقات في مكان واحد','http://tanmoyeenmasr.com/','tanmoyeenmasr.com')}</div></div>`)};
   const _rpA=R.proposal;R.proposal=function(){if(page==='analyzer'&&$('gdAn')){R.analyzer();return}return _rpA.apply(this,arguments)};
   // الكتابة والترجمة شغالين في الخلفية: التنقل بين الصفحات مايوقفهمش ولا يبدأهم من الأول، واللي بيتكتب بيتحفظ أول بأول
   let LIVE=null;
