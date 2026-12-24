@@ -233,6 +233,8 @@ $('f-add').onsubmit=async e=>{e.preventDefault();const b=$('b-add'),email=$('a-e
 
 auth.onAuthStateChanged(async u=>{
   if(!u){show('v-login');return}
+  // الأدمن كان فاتح وضع الدعم الفني ومحتاج يسجل دخول الأول: نرجّعه للجمعية على طول
+  try{const nx=sessionStorage.getItem('fp_after_login');if(nx&&/app\.html\?org=/.test(nx)){sessionStorage.removeItem('fp_after_login');location.replace(nx);return}}catch(e){}
   show('v-load');let us,ms,s;
   try{us=await db.collection('users').doc(u.uid).get()}catch(e){blocked('⚠️','مش قادرين نحمّل بيانات الحساب','جرّب تاني بعد شوية. لو المشكلة فضلت تواصل معانا.');return}
   // أول دخول بعد إنشاء الحساب مباشرة: ممكن مستند الربط يتأخر ثواني، فنعيد المحاولة قبل ما نقول إن الحساب مش مربوط
