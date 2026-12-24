@@ -11,6 +11,8 @@ const KEY=defineSecret('ANTHROPIC_API_KEY');
 const MAIL_PW=defineSecret('GMAIL_APP_PASSWORD');
 
 const ADMIN_EMAIL='elzieni2007@gmail.com';
+const SUPPORT_EMAIL='support@tanmoyeenmasr.com';
+const NOTIFY_EMAIL='admin@tanmoyeenmasr.com'; // إشعارات الإدارة (طلبات عرض السعر) بتوصل هنا // إيميل الدعم الرسمي: الردود على إيميلات المنصة بتروح هنا
 const ORIGINS=['https://elzieni2007-crypto.github.io'];
 // المقترح الكامل والترجمة بـ Opus، والاستخراج والأفكار والتحليل بـ Sonnet، والمهام السريعة بـ Haiku
 const MODELS={full:process.env.FP_MODEL_FULL||'claude-opus-5-5',std:process.env.FP_MODEL_STD||'claude-sonnet-5-5',quick:process.env.FP_MODEL_QUICK||'claude-haiku-5-5'};
@@ -363,12 +365,12 @@ const QR_GOVS=['القاهرة','الإسكندرية','الجيزة','القل�
 const clip=(x,n)=>String(x==null?'':x).replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
 async function mailSafe(to,subject,html){try{const pw=(MAIL_PW.value()||'').replace(/\s+/g,'');if(!pw||!to)return false;
   const tx=require('nodemailer').createTransport({service:'gmail',auth:{user:ADMIN_EMAIL,pass:pw}});
-  await tx.sendMail({from:{name:'منصة الفرص – تنمويين مصر',address:ADMIN_EMAIL},to,replyTo:ADMIN_EMAIL,subject,html});return true}catch(e){console.error('mail',e.message);return false}}
+  await tx.sendMail({from:{name:'منصة الفرص – تنمويين مصر',address:ADMIN_EMAIL},to,replyTo:SUPPORT_EMAIL,subject,html});return true}catch(e){console.error('mail',e.message);return false}}
 // حد يومي لإيميلات عرض السعر (علشان لو حد استغل الفورم، حساب Gmail مايتوقفش وتذكيرات الفرص تفضل شغالة)
 const QUOTE_MAIL_DAY=80;
 async function mailBudget(){const ref=db.doc('fp_meta/quoteMail'),day=cairoDay();
   return db.runTransaction(async tx=>{const d=(await tx.get(ref)).data()||{};const n=d.day===day?(+d.n||0):0;if(n>=QUOTE_MAIL_DAY)return false;tx.set(ref,{day,n:n+1});return true}).catch(()=>false)}
-const mailWrap=(title,body)=>`<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f3f6fa;font-family:Tahoma,Arial,sans-serif;direction:rtl"><div style="max-width:600px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border:1px solid #dde5ef;border-radius:14px;overflow:hidden"><div style="background:#1a3a6e;color:#fff;padding:18px 20px"><div style="font-size:13px;opacity:.85">منصة الفرص – تنمويين مصر</div><div style="font-size:19px;font-weight:700;margin-top:4px">${escH(title)}</div></div><div style="padding:18px 20px;color:#132238;font-size:15px;line-height:1.9">${body}</div></div></div></body></html>`;
+const mailWrap=(title,body)=>`<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f3f6fa;font-family:Tahoma,Arial,sans-serif;direction:rtl"><div style="max-width:600px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border:1px solid #dde5ef;border-radius:14px;overflow:hidden"><div style="background:#1a3a6e;color:#fff;padding:18px 20px"><div style="font-size:13px;opacity:.85">منصة الفرص – تنمويين مصر</div><div style="font-size:19px;font-weight:700;margin-top:4px">${escH(title)}</div></div><div style="padding:18px 20px;color:#132238;font-size:15px;line-height:1.9">${body}</div></div><div style="color:#5b6b80;font-size:12.5px;text-align:center;padding:12px 6px">للمساعدة أو الاستفسار: <a href="mailto:${SUPPORT_EMAIL}" style="color:#1a3a6e" dir="ltr">${SUPPORT_EMAIL}</a></div></div></body></html>`;
 async function quoteRequest(b,cfg){
   const orgName=clip(b.orgName,150),contactName=clip(b.contactName,120),gov=clip(b.gov,40),reg=clip(b.reg,60),email=clip(b.email,120).toLowerCase();
   const phone=enDig(b.phone).replace(/\D/g,'');
@@ -398,7 +400,7 @@ async function quoteRequest(b,cfg){
   const waTxt='السلام عليكم أستاذ/ة '+contactName+'، معاك فريق منصة الفرص من تنمويين مصر بخصوص عرض السعر'+(r.no?' رقم '+r.no:'')+' لجمعية '+orgName+'. لو عندكم أي استفسار احنا موجودين.';
   const rows=[['الجمعية',orgName],['رقم الإشهار',reg],['المحافظة',gov],['المسؤول',contactName],['الموبايل',phone],['الإيميل',email],['العرض',r.no||(r.pending?'مستني تجهيز يدوي':'')],['الحالة',isNew?'حجز جديد من فورم عرض السعر':(r.existing?'كان عليه عرض قبل كده واتبعتله تاني':'حجز قديم واتعمله عرض')]];
   const canMail=!recent&&await mailBudget();
-  if(canMail)await mailSafe(ADMIN_EMAIL,'📄 طلب عرض سعر جديد – '+orgName,mailWrap('طلب عرض سعر جديد',
+  if(canMail)await mailSafe(NOTIFY_EMAIL,'📄 طلب عرض سعر جديد – '+orgName,mailWrap('طلب عرض سعر جديد',
     '<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr><td style="padding:6px 0;color:#5b6b80;width:110px">'+escH(x[0])+'</td><td style="padding:6px 0;font-weight:700">'+escH(x[1])+'</td></tr>').join('')+'</table>'+
     (r.url?'<p><a href="'+escH(r.url)+'">افتح العرض اللي وصل للجمعية</a></p>':'<p style="color:#b42318">مفيش عرض افتراضي متحدد في الأدمن، فالجمعية مستنية العرض منك.</p>')+
     '<p><a href="https://wa.me/2'+escH(phone)+'?text='+encodeURIComponent(waTxt)+'" style="display:inline-block;background:#127a45;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:700">💬 تابع معاهم على واتساب</a></p>'));
@@ -501,7 +503,7 @@ exports.fpremind=onSchedule({schedule:'0 9 * * *',timeZone:'Africa/Cairo',region
       const m=marks[d.id]&&marks[d.id].dl===dl?marks[d.id]:{};const kind=n<=3?'s3':'s7';if(m[kind]||(kind==='s7'&&m.s3))return;
       due.push({id:d.id,kind,dl,n,t:o.t||'فرصة',d:o.d||'',url:o.url||o.srcUrl||''})});
     if(!due.length)continue;due.sort((a,b)=>a.n-b.n);
-    try{await tx.sendMail({from:{name:'منصة الفرص – تنمويين مصر',address:ADMIN_EMAIL},to,replyTo:ADMIN_EMAIL,
+    try{await tx.sendMail({from:{name:'منصة الفرص – تنمويين مصر',address:ADMIN_EMAIL},to,replyTo:SUPPORT_EMAIL,
         subject:due.length===1?`تذكير: ${leftTxt(due[0].n)} على «${due[0].t}»`.slice(0,180):`تذكير: آخر موعد ${due.length===2?'فرصتين':due.length<=10?due.length+' فرص':due.length+' فرصة'} بتتابعوها قرّب`,
         html:remindMail(org,due),text:due.map(x=>`${x.t} – ${x.d} – آخر موعد ${x.dl} (${leftTxt(x.n)})`).join('\n')+`\n\nافتح المنصة: ${APP_URL}`});
       const bt=db.batch();due.forEach(x=>{const prev=marks[x.id]&&marks[x.id].dl===x.dl?marks[x.id]:{};bt.set(od.ref.collection('fp_remind').doc(x.id),Object.assign({},prev,{dl:x.dl,[x.kind]:true,at:FieldValue.serverTimestamp(),to}))});
