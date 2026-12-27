@@ -2930,6 +2930,56 @@ FP.ready.then(()=>{if(!FP.support)return;const o=FP.org()||{};const bar=document
   @media (max-width:820px){.wcard{margin-bottom:4px}}`;document.head.appendChild(st);
   if(typeof MODE!=='undefined'&&MODE==='local'){try{R[page]()}catch(e){}}
 })();
+// ---------- ترتيب قوايم اختيار الفرصة + تذكيرات الفرص اللي بتتابعوها ----------
+(function(){
+  const isClosed=o=>oStatus(o)==='closed'||o.stage===6;
+  const busy=o=>o.stage>=1&&o.stage<=5;
+  const grp=o=>o.watch&&!isClosed(o)?0:busy(o)&&!isClosed(o)?1:!isClosed(o)?2:3;
+  const GN=['★ بتتابعوها','شغالين عليها','فرص مفتوحة','مقفولة أو غير مناسبة'];
+  const byDl=(a,b)=>(a.dl||'9999')<(b.dl||'9999')?-1:(a.dl||'9999')>(b.dl||'9999')?1:0;
+  function sortSel(sel){if(!sel||sel.dataset.sorted)return;sel.dataset.sorted='1';const val=sel.value;
+    const items=[...sel.options].map(op=>({op,o:OBY(op.value)})).filter(x=>x.o);if(!items.length)return;
+    items.sort((a,b)=>grp(a.o)-grp(b.o)||byDl(a.o,b.o));sel.innerHTML='';
+    [0,1,2,3].forEach(g=>{const its=items.filter(x=>grp(x.o)===g);if(!its.length)return;const og=document.createElement('optgroup');og.label=GN[g];its.forEach(x=>og.appendChild(x.op));sel.appendChild(og)});
+    sel.value=val}
+  new MutationObserver(()=>{['oppSel','anOpp'].forEach(id=>sortSel(document.getElementById(id)))}).observe(document.body,{childList:true,subtree:true});
+
+  // التذكيرات: لكل فرصة بتتابعوها ومفتوحة، إيه الخطوة اللي لسه ماتعملتش
+  const PROP={};
+  async function hasProp(o){if(o.prop&&o.prop.html)return true;if(PROP[o.id]!==undefined)return PROP[o.id];
+    try{const s=await DB.doc('proposals/'+o.id).get();PROP[o.id]=!!(s.exists&&s.data()&&s.data().html)}catch(e){PROP[o.id]=false}return PROP[o.id]}
+  async function tasks(){const out=[];for(const o of OPPS){if(!o.watch||isClosed(o)||o.stage>=4)continue;
+      const d=o.dl?daysLeft(o.dl):null;if(d!==null&&d<0)continue;let msg='',to='';
+      if(o.stage<=2){msg='لسه ماخدتوش قرار التقدم (Go / No-Go)';to='gonogo'}
+      else if(!(o.idea&&o.idea.approved&&o.idea.approved.title)){msg='لسه ماعتمدتوش فكرة المشروع';to='proposal'}
+      else if(!(await hasProp(o))){msg='لسه المقترح ماتكتبش';to='proposal'}
+      else if(d!==null&&d<=7){msg='المقترح جاهز. راجعوه وقدموه قبل آخر موعد';to='proposal'}
+      if(msg)out.push({o,d,msg,to})}
+    return out.sort((a,b)=>(a.d??999)-(b.d??999))}
+  const when=d=>d===null?'آخر موعد مش محدد':d===0?'آخر يوم النهارده':d===1?'فاضل يوم':d===2?'فاضل يومين':d<=10?`فاضل ${d} أيام`:`فاضل ${d} يوم`;
+  const cls=d=>d===null?'':d<=3?'bad':d<=7?'warn':'';
+  const row=t=>`<button type="button" class="rmrow" data-rm="${esc(t.o.id)}" data-to="${t.to}"><span class="wl ${cls(t.d)}">${when(t.d)}</span><b>${esc(t.o.t)}</b><small>⚠️ ${t.msg}</small></button>`;
+  function bind(box,close){box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(close)close();go(b.dataset.to,b.dataset.rm)})}
+  let LAST=[];
+  // لوحة القيادة: كارت التذكيرات فوق
+  const _dash=R.dash;R.dash=function(){_dash.apply(this,arguments);const D=$('dash');if(!D||MODE!=='db')return;
+    tasks().then(L=>{LAST=L;if(page!=='dash'||!L.length||$('rmCard'))return;const h=D.querySelector('.hero,.ph')||D.firstElementChild;if(!h)return;
+      h.insertAdjacentHTML('afterend',`<div class="card rmcard" id="rmCard"><h3>🔔 محتاج منكم خطوة (${L.length})</h3>${L.map(row).join('')}</div>`);bind($('rmCard'))})};
+  // رسالة فوق الصفحة أول ما تفتحوا المنصة (مرة في اليوم لكل متصفح)
+  function popup(L){const k='fp_rm_'+new Date().toISOString().slice(0,10)+'_'+(typeof ORGID!=='undefined'?'':'');try{if(sessionStorage.getItem('fp_rm_shown'))return;sessionStorage.setItem('fp_rm_shown','1')}catch(e){}
+    const m=document.createElement('div');m.className='rmmodal';m.innerHTML=`<div class="rmbox" role="dialog" aria-modal="true" aria-labelledby="rmT"><h3 id="rmT">🔔 تذكير بالفرص اللي بتتابعوها</h3><p class="muted" style="margin:0 0 8px">فيه ${L.length===1?'فرصة محتاجة':L.length+' فرص محتاجة'} منكم خطوة:</p>${L.slice(0,6).map(row).join('')}<div class="toolbar" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="rmOk">تمام، هكمل بعدين</button></div></div>`;
+    document.body.appendChild(m);const close=()=>m.remove();$('rmOk').onclick=close;m.onclick=e=>{if(e.target===m)close()};bind(m,close)}
+  let tries=0;const t=setInterval(async()=>{tries++;if(tries>60)return clearInterval(t);if(MODE!=='db'||!OPPS.length)return;clearInterval(t);
+    await new Promise(r=>setTimeout(r,1500));const L=await tasks();LAST=L;if(L.length)popup(L);if(page==='dash')R.dash()},1000);
+  // لما المقترح يتكتب، نحدّث حالته
+  const _po=saveO;saveO=function(){OPPS.forEach(o=>{if(o.prop&&o.prop.html)PROP[o.id]=true});return _po.apply(this,arguments)};
+  const st=document.createElement('style');st.textContent=`
+  .rmcard{border:1.5px solid #f0c36d;background:#fffaf0;margin-bottom:14px}.rmcard h3{margin:0 0 6px}
+  .rmrow{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"l t" "l s";gap:0 12px;align-items:center;width:100%;text-align:start;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);padding:10px 2px;font-family:inherit;cursor:pointer}
+  .rmrow:first-of-type{border-top:0}.rmrow b{grid-area:t;font-size:14.5px}.rmrow small{grid-area:s;color:#8a5a00;font-size:12.5px;font-weight:700}.rmrow:hover b{text-decoration:underline}
+  .rmmodal{position:fixed;inset:0;background:rgba(15,25,45,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+  .rmbox{background:var(--surface,#fff);border-radius:16px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}.rmbox h3{margin:0 0 6px}`;document.head.appendChild(st);
+})();
 // ---------- ورقة مفهوم النشاط «إبداء اهتمام» (Concept Note): ورقة مختصرة صفحتين لـ3 بيطلبها ممولين كتير قبل المقترح الكامل ----------
 (function(){
   const CN_AR=['بيانات المشروع','المشكلة والاحتياج','الهدف العام والأهداف المحددة','الفئات المستهدفة والنطاق الجغرافي','الأنشطة الرئيسية','النتائج المتوقعة ومؤشرات النجاح','خبرة الجمعية وقدرتها على التنفيذ','الميزانية التقديرية ومساهمة الجمعية','الاستدامة'];
