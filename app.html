@@ -1871,7 +1871,7 @@ const ideaCtx=o=>{const a=approvedIdea(o);if(!a)return'';return `\n\nالفكر�
 const _apIdea=aiPrompt;aiPrompt=function(o,keys,prev){return _apIdea(o,keys,prev)+ideaCtx(o)};
 if(typeof donorPrompt==='function'){const _dpIdea=donorPrompt;donorPrompt=function(o,items,prev){return _dpIdea(o,items,prev)+ideaCtx(o)}}
 const _propIdea=R.proposal;R.proposal=()=>{_propIdea();const o=OBY(cur);if(!o)return;
-  const anchor=$('guideCard')||$('proposal').querySelector('.gd');if(anchor){anchor.insertAdjacentHTML('afterend',ideaCard(o));bindIdea(o)}
+  const gdS=page==='proposal'&&$('proposal').querySelector('.gd');const anchor=gdS||$('guideCard');if(anchor){anchor.insertAdjacentHTML(gdS?'beforebegin':'afterend',ideaCard(o));bindIdea(o)}
   if(!approvedIdea(o)){const st=$('aiSt');if(st&&!aiCtl)st.textContent='نصيحة: اعتمدوا فكرة المشروع الأول من كارت «فكرة المشروع»، علشان المقترح يتكتب عليها. من غيرها هيتكتب على فكرة عامة من البروفايل.'}};
 
 // ---------- جودة المقترح: ممنوع الاختراع + مقترح مختلف لكل جمعية + تنبيه على الكلام العام ----------
