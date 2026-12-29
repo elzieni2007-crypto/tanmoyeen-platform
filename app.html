@@ -1472,7 +1472,19 @@ async function fileText(f){const name=f.name||'';const ext=name.toLowerCase().sp
   if(ext==='docx'){await loadMammoth();const r=await mammoth.extractRawText({arrayBuffer:buf});return {text:(r.value||'').replace(/\n{3,}/g,'\n\n').trim()}}
   if(ext==='doc')throw Object.assign(new Error('doc'),{code:'old_doc'});
   return {text:new TextDecoder().decode(buf).trim()}}
-const guideOf=o=>o&&GUIDES[o.id]||null;
+// كراسة الشروط اللي المنصة قرتها مرة واحدة للفرصة (مشتركة لكل الجمعيات). كراسة الجمعية نفسها لو رفعتها بتتقدم عليها.
+const normSpec=x=>{const A=v=>Array.isArray(v)?v:[];const S=v=>typeof v==='string'?v:'';const N=v=>Math.max(0,Math.round(+v||0));const L=x.limits||{},C=x.caps||{};
+  return {found:x.found!==false,template:S(x.template),lang:['ar','en','fr','any'].includes(x.lang)?x.lang:'any',limits:{pages:N(L.pages),words:N(L.words),note:S(L.note)},
+    sections:A(x.sections).filter(t=>t&&(t.ar||t.title)).map(t=>({title:S(t.title),ar:S(t.ar)||S(t.title),ask:S(t.ask),words:N(t.words),chars:N(t.chars),pages:N(t.pages),crit:A(t.crit).map(N).filter(Boolean)})),
+    criteria:A(x.criteria).filter(c=>c&&c.name).map(c=>({name:S(c.name),weight:N(c.weight),ask:S(c.ask)})),priorities:A(x.priorities).map(S).filter(Boolean),
+    eligible:A(x.eligible).map(S).filter(Boolean),ineligible:A(x.ineligible).map(S).filter(Boolean),annexes:A(x.annexes).map(S).filter(Boolean),other:S(x.other),caps:{hr:N(C.hr),indirect:N(C.indirect),cof:N(C.cof)}}};
+const normSub=x=>{if(!x||typeof x!=='object')return null;const A=v=>Array.isArray(v)?v:[];const S=v=>typeof v==='string'?v:'';const d=x.deadline||{},f=x.format||{};
+  return {method:S(x.method)||'unknown',methodNote:S(x.methodNote),email:S(x.email),url:S(x.url),address:S(x.address),subject:S(x.subject),ref:S(x.ref),contact:S(x.contact),deadline:{date:S(d.date),time:S(d.time),tz:S(d.tz)},lang:S(x.lang)||'unknown',langNote:S(x.langNote),
+    format:{files:S(f.files),pages:S(f.pages),sign:S(f.sign),copies:S(f.copies),note:S(f.note)},docs:A(x.docs).filter(t=>t&&t.name).map(t=>({name:S(t.name),note:S(t.note),kind:S(t.kind)||'other',key:S(t.key)})),forms:A(x.forms).filter(t=>t&&t.name).map(t=>({name:S(t.name),note:S(t.note)})),steps:A(x.steps).map(S).filter(Boolean)}};
+const SHG={};
+const sharedGuide=o=>{if(!(o&&o.gstatus==='ok'&&o.gspec&&typeof o.gspec==='object'))return null;const k=o.id+'|'+(o.gAt||'');if(SHG[k])return SHG[k];
+  return SHG[k]={spec:normSpec(o.gspec),sub:normSub(o.gsub),shared:true,fileName:o.gname||'كراسة الممول',srcUrl:/^https?:\/\//i.test(o.gsrc||'')?o.gsrc:'',text:'',chars:0,specAt:o.gAt||0,subAt:o.gAt||0}};
+const guideOf=o=>o&&(GUIDES[o.id]||sharedGuide(o))||null;
 const specOf=o=>{const g=guideOf(o);return g&&g.spec&&g.spec.found!==false?g.spec:null};
 const donorReady=o=>{const s=specOf(o);return !!(s&&(s.sections||[]).length>=2)};
 const useDonor=o=>donorReady(o)&&(o.pp?.tpl!=='std');
@@ -1604,13 +1616,13 @@ function renderCheck(o){const old=$('gCheck');const h=checkHTML(o);if(old){if(h)
 function guideCard(o){const g=guideOf(o),spec=specOf(o),busy=guideBusy===o.id;
   const loading=MODE==='db'&&!GUIDE_LOADED.has(o.id);
   const link=o.guideUrl?`<a class="btn line" href="${esc(o.guideUrl)}" target="_blank" rel="noopener">${ic('doc')}افتح الدليل من موقع المانح ↗</a>`:o.url?`<a class="btn line" href="${esc(o.url)}" target="_blank" rel="noopener">صفحة الدعوة ↗</a>`:'';
-  const upl=`<label class="btn ${g?'soft':''}" for="gFile" tabindex="0">${ic('up')}${g?'استبدل الدليل':'ارفع الدليل (PDF أو Word)'}</label><input type="file" id="gFile" accept=".pdf,.docx,.txt,.md,.doc" hidden><button class="btn soft" id="gPasteBtn">الصق النص</button>`;
+  const upl=`<label class="btn ${g?'soft':''}" for="gFile" tabindex="0">${ic('up')}${g?(g.shared?'عندكم نسخة تانية؟ ارفعوها':'استبدل الدليل'):'ارفع الدليل (PDF أو Word)'}</label><input type="file" id="gFile" accept=".pdf,.docx,.txt,.md,.doc" hidden><button class="btn soft" id="gPasteBtn">الصق النص</button>`;
   const paste=`<div id="gPaste" hidden style="margin-top:10px"><textarea id="gText" class="inp" rows="7" placeholder="الصق نص الدعوة أو نموذج التقديم أو معايير التقييم هنا" style="line-height:1.8"></textarea><button class="btn" id="gSave" style="margin-top:8px">${ic('spark')}احفظ واقرا الدليل</button></div>`;
   let body;
   if(loading)body=`<p class="muted">جاري تحميل دليل الدعوة…</p>`;
   else if(busy)body=`<div class="scan-st"><span class="dot pulse"></span><div><b>بيقرا الدليل دلوقتي</b><small>بيطلّع الأقسام المطلوبة ومعايير التقييم وحدود الطول. بياخد دقيقة تقريبًا.</small></div></div>`;
-  else if(!g)body=`<p class="muted" style="margin:0 0 12px">ارفع دليل الدعوة أو نموذج التقديم، والمقترح هيتكتب بنفس أقسام المانح وترتيبه ومعايير تقييمه وحدود الطول. من غير دليل، بيتكتب على النموذج العام (15 قسم).</p><div class="toolbar">${upl}${link}</div>${paste}`;
-  else{const meta=`<div class="muted" style="font-size:12.5px">${esc(g.fileName||'نص ملصوق')} · ${num(g.chars||g.text.length)} حرف${g.cut||g.specPartial?' · اتقرا أول جزء بس لأن الدليل طويل':''}${g.by?' · رفعه '+esc(g.by):''}</div>`;
+  else if(!g)body=`${o.gstatus==='login'?`<div class="note warn" style="margin:0 0 12px">🔒 <b>كراسة الشروط على موقع الممول محتاجة تسجيل دخول.</b> سجلوا حساب على موقع الممول${isUrl(o.gsrc)?` (<a href="${esc(o.gsrc)}" target="_blank" rel="noopener">من هنا ↗</a>)`:''}، ونزلوا الكراسة وارفعوها هنا علشان المقترح يتكتب عليها.${o.gnote?'<br><span class="muted">'+esc(o.gnote)+'</span>':''}</div>`:o.gstatus==='notfound'?`<div class="note" style="margin:0 0 12px">مالقيناش كراسة شروط منشورة للفرصة دي على موقع الممول، فالمقترح هيتكتب على النموذج العام. لو وصلتكم الكراسة، ارفعوها هنا.${o.gnote?'<br><span class="muted">'+esc(o.gnote)+'</span>':''}</div>`:''}<p class="muted" style="margin:0 0 12px">ارفع دليل الدعوة أو نموذج التقديم، والمقترح هيتكتب بنفس أقسام المانح وترتيبه ومعايير تقييمه وحدود الطول. من غير دليل، بيتكتب على النموذج العام (15 قسم).</p><div class="toolbar">${upl}${link}</div>${paste}`;
+  else{const meta=g.shared?`<div class="note ok" style="margin:0;font-size:13.5px">✅ <b>المنصة قرت كراسة الشروط من موقع الممول.</b> المقترح هيتكتب على أقسامها ومعاييرها${g.srcUrl?` · <a href="${esc(g.srcUrl)}" target="_blank" rel="noopener">افتح الكراسة الأصلية ↗</a>`:''}</div>`:`<div class="muted" style="font-size:12.5px">${esc(g.fileName||'نص ملصوق')} · ${num(g.chars||g.text.length)} حرف${g.cut||g.specPartial?' · اتقرا أول جزء بس لأن الدليل طويل':''}${g.by?' · رفعه '+esc(g.by):''}</div>`;
     if(!g.spec)body=`${meta}<p style="margin:10px 0">الدليل محفوظ ولسه ما اتقراش.</p><div class="toolbar">${SAMPLE?`<button class="btn" id="gRun">${ic('spark')}اقرا الدليل</button>`:'<span class="muted">قراءة الدليل بالذكاء الاصطناعي مش متاحة دلوقتي.</span>'}${upl}<button class="btn line" id="gDel">احذف</button></div>${paste}`;
     else if(!spec)body=`${meta}<div class="note" style="margin:10px 0">النص ده مش باين إنه دليل دعوة أو نموذج تقديم، فالمقترح هيتكتب على النموذج العام.</div><div class="toolbar">${upl}<button class="btn line" id="gDel">احذف</button></div>${paste}`;
     else{const ready=donorReady(o),dn=useDonor(o),L=spec.limits;
@@ -1624,7 +1636,7 @@ function guideCard(o){const g=guideOf(o),spec=specOf(o),busy=guideBusy===o.id;
       ${spec.criteria.length?`<details class="gdet"><summary>معايير التقييم</summary><div class="tw"><table><thead><tr><th>المعيار</th><th>الوزن</th></tr></thead><tbody>${spec.criteria.map(c=>`<tr><td>${esc(c.name)}${c.ask?`<div class="muted" style="font-size:12px">${esc(c.ask)}</div>`:''}</td><td>${c.weight||'—'}</td></tr>`).join('')}</tbody></table></div></details>`:''}
       ${spec.priorities.length||spec.other?`<details class="gdet"><summary>أولويات المانح وشروط مهمة</summary>${spec.priorities.length?`<ul class="gl">${spec.priorities.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${spec.other?`<p>${esc(spec.other)}</p>`:''}</details>`:''}
       ${spec.eligible.length||spec.ineligible.length?`<details class="gdet"><summary>التكاليف المقبولة وغير المقبولة</summary>${spec.eligible.length?`<b>مقبولة:</b><ul class="gl">${spec.eligible.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}${spec.ineligible.length?`<b>غير مقبولة:</b><ul class="gl">${spec.ineligible.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}</details>`:''}
-      <div class="toolbar" style="margin-top:12px">${upl}${SAMPLE?`<button class="btn line" id="gRun">أعد قراءة الدليل</button>`:''}<button class="btn line" id="gDel">احذف الدليل</button>${link}</div>${paste}`}}
+      <div class="toolbar" style="margin-top:12px">${upl}${g.shared?'':`${SAMPLE?`<button class="btn line" id="gRun">أعد قراءة الدليل</button>`:''}<button class="btn line" id="gDel">احذف الدليل</button>`}${g.shared?'':link}</div>${paste}`}}
   return `<div class="card guide" id="guideCard"><div class="sec-t"><h3>${ic('doc')}دليل الدعوة ونموذج المانح</h3>${spec&&donorReady(o)?`<span class="pill ${useDonor(o)?'ok':'sky'}">${useDonor(o)?'هيتكتب على نموذج المانح':'النموذج العام'}</span>`:g?'':'<span class="pill">اختياري</span>'}</div>${body}<div class="muted" id="gSt" style="margin-top:6px"></div></div>`}
 function bindGuide(o){const f=$('gFile');if(f)f.onchange=async()=>{const file=f.files[0];if(!file)return;const st=$('gSt');st.textContent='بيقرا الملف…';
     try{const r=await fileText(file);if(!r.text||r.text.length<200){st.textContent=r.pages?'الملف ده صور ومفيهوش نص يتقرا. الصق النص بدل كده.':'الملف مفيهوش نص كفاية.';return}
@@ -3035,12 +3047,13 @@ ${capBytes(g.text,SPEC_MAX_BYTES)}`);
   function html(o){const g=guideOf(o),sub=subOf(o);const chk=o.subChk||{};
     let head='';
     if(!g)head=`<div class="note warn">لسه مفيش دليل دعوة مرفوع للفرصة دي. ارفعوا كراسة الشروط من <button class="link" data-go2="analyzer">محلل الدعوات</button> والمنصة تطلع منها طريقة التقديم واللغة وكل المستندات. لحد ما ترفعوه، القايمة تحت من شروط الفرصة العامة بس.</div>`;
+    else if(!sub&&g.shared)head=`<div class="note">المنصة قرت كراسة الشروط، بس تفاصيل التقديم لسه ما اتطلعتش منها. القايمة تحت من شروط الفرصة العامة. ولو عندكم الكراسة، ارفعوها من كارت «دليل الدعوة» وهتطلع التفاصيل كاملة.</div>`;
     else if(!sub)head=`<div class="card"><h3 style="margin:0 0 6px">متطلبات التقديم من الدليل</h3><p class="muted" style="margin:0 0 10px">المنصة هتقرا دليل الدعوة المحفوظ وتطلع منه طريقة التقديم، وآخر موعد بالساعة، واللغة، وشكل الملفات، وكل المستندات والنماذج المطلوبة.</p>${SAMPLE?`<button class="btn" id="subRead" ${subBusy?'disabled':''}>${ic('spark')}${subBusy===o.id?'بيقرا الدليل…':'طلّع متطلبات التقديم'}</button>`:'<div class="muted">الذكاء الاصطناعي مش متاح دلوقتي. جرب بعد شوية.</div>'}</div>`;
     let info='';
     if(sub){const dl=sub.deadline||{};const dlTxt=dl.date?fmtDate(dl.date)+(dl.time?' · الساعة '+dl.time:'')+(dl.tz?' ('+dl.tz+')':''):(o.dl?fmtDate(o.dl)+' <span class="muted">(من بيانات الفرصة، الساعة مش مذكورة)</span>':'');
       const where=sub.method==='email'&&sub.email?`<a href="mailto:${esc(sub.email)}" dir="ltr">${esc(sub.email)}</a>`:(sub.method==='portal'||sub.method==='form')&&sub.url?`<a href="${esc(sub.url)}" target="_blank" rel="noopener" dir="ltr">${esc(sub.url)}</a>`:sub.address?esc(sub.address):'';
       const row=(l,v)=>`<div class="sbrow"><span>${l}</span><div>${v}</div></div>`;
-      info=`<div class="card"><div class="sec-t" style="margin-bottom:8px"><h3>${ic('doc')}إزاي تقدموا</h3>${SAMPLE?`<button class="btn line" id="subRead" ${subBusy?'disabled':''}>${subBusy===o.id?'بيقرا الدليل…':'أعد القراءة من الدليل'}</button>`:''}</div>
+      info=`<div class="card"><div class="sec-t" style="margin-bottom:8px"><h3>${ic('doc')}إزاي تقدموا</h3>${SAMPLE&&!g.shared?`<button class="btn line" id="subRead" ${subBusy?'disabled':''}>${subBusy===o.id?'بيقرا الدليل…':'أعد القراءة من الدليل'}</button>`:''}</div>
         ${row('طريقة التقديم',`<b>${M_AR[sub.method]}</b>${sub.methodNote?'<div class="muted">'+esc(sub.methodNote)+'</div>':''}`)}
         ${sub.method!=='unknown'?row(sub.method==='email'?'إيميل التقديم':sub.method==='post'||sub.method==='hand'?'عنوان التسليم':'رابط التقديم',(where||`<span class="muted">${NA}</span>`)):''}
         ${sub.subject?row('موضوع الإيميل',esc(sub.subject)):''}${sub.ref?row('رقم الدعوة','<span dir="ltr">'+esc(sub.ref)+'</span>'):''}
@@ -3050,7 +3063,7 @@ ${capBytes(g.text,SPEC_MAX_BYTES)}`);
         ${row('توقيع أو ختم',val(sub.format.sign))}${sub.format.copies?row('عدد النسخ',esc(sub.format.copies)):''}${sub.format.note?row('شروط تانية',esc(sub.format.note)):''}
         ${sub.contact?row('للاستفسار',`<a href="mailto:${esc(sub.contact)}" dir="ltr">${esc(sub.contact)}</a>`):''}
         ${sub.steps.length?`<div class="sbsteps"><b>خطوات التقديم</b><ol>${sub.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
-        <div class="muted" style="font-size:12px;margin-top:8px">متطلعة من دليل الدعوة${g.subAt?' · '+new Date(g.subAt).toLocaleDateString('ar-EG-u-nu-latn'):''}. راجعوها على الدليل نفسه قبل التسليم.</div></div>`}
+        <div class="muted" style="font-size:12px;margin-top:8px">متطلعة من ${g.shared?'كراسة الممول':'دليل الدعوة'}${g.subAt?' · '+new Date(g.subAt).toLocaleDateString('ar-EG-u-nu-latn'):''}. راجعوها على الدليل نفسه قبل التسليم.</div></div>`}
     const L=items(o,sub);const done=L.filter(x=>x.auto||chk[x.k]).length;
     const list=`<div class="card"><div class="sec-t" style="margin-bottom:8px"><h3>✅ المطلوب تجهيزه (${done}/${L.length})</h3></div><div class="bar" style="height:8px;margin-bottom:10px"><i style="width:${L.length?Math.round(done*100/L.length):0}%;background:#127a45"></i></div>
       ${L.map(x=>{const on=x.auto||!!chk[x.k];return `<label class="sbit${on?' on':''}"><input type="checkbox" data-sk="${x.k}" ${on?'checked':''} ${x.auto?'disabled':''}><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}${x.auto?`<small class="ok">✓ جاهز من ${esc(x.src)}</small>`:''}</span></label>`}).join('')}
@@ -3256,7 +3269,7 @@ ${JSON.stringify(profileForAI())}
       <li>${call?`افتح <a class="srcA" href="${esc(call)}" target="_blank" rel="noopener">صفحة الدعوة ↗</a>`:'افتح صفحة الدعوة على موقع الممول'} ونزّل منها دليل الدعوة أو نموذج التقديم (Call for Proposals / Guidelines / Application Form).</li>
       <li>ارفع الملف هنا (PDF أو Word)، أو انسخ نص الدعوة والصقه.</li>
       <li>المنصة هتطلع الأقسام المطلوبة ومعايير التقييم وحدود الطول والتكاليف المقبولة، والمقترح هيتكتب عليها.</li></ol>`;
-    const wrap=document.createElement('div');wrap.id='gdDet';wrap.innerHTML=`<div class="note" style="margin:0 0 10px">${spec?'✅ دعوة الفرصة دي متحللة. التفاصيل تحت، والمقترح هيتكتب عليها.':'<b>عايز تحلل الدعوة دي بالتفصيل؟</b> مش محتاج «محلل الدعوات». الخطوات هنا:'}</div>${steps}${guideCard(o)}`;
+    const wrap=document.createElement('div');wrap.id='gdDet';wrap.innerHTML=`<div class="note" style="margin:0 0 10px">${spec?(g&&g.shared?'✅ المنصة قرت كراسة الشروط بتاعة الفرصة دي. التفاصيل تحت، والمقترح هيتكتب عليها.':'✅ دعوة الفرصة دي متحللة. التفاصيل تحت، والمقترح هيتكتب عليها.'):'<b>عايز تحلل الدعوة دي بالتفصيل؟</b> مش محتاج «محلل الدعوات». الخطوات هنا:'}</div>${steps}${guideCard(o)}`;
     const first=D.querySelector('.card');const host=first&&first.parentElement===D?first:D.firstElementChild;
     (host?host:D).insertAdjacentElement(host?'afterend':'afterbegin',wrap);
     const card=wrap.querySelector('#guideCard');if(card){card.style.marginTop='0';const h=card.querySelector('h3');if(h&&!spec)h.innerHTML=h.innerHTML.replace('دليل الدعوة ونموذج المانح','تحليل الدعوة: الدليل أو نموذج التقديم')}
