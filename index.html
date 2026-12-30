@@ -66,6 +66,15 @@ input{width:100%;padding:12px;border:1px solid #d3dee8;border-radius:12px;font:i
 <div id="v-state" class="wrap hide">
   <div class="brand"><img class="wl" src="tanmoyeen_logo_wide.png" alt="تنمويين مصر"><div><b>منصة الفرص</b><small>تنمويين مصر</small></div></div>
   <div class="card state"><div class="ic" id="s-ic"></div><h1 id="s-t"></h1><p id="s-p"></p>
+    <div id="s-new" class="hide" style="margin-top:14px;padding:14px;border:1.5px solid #9fdcc2;background:#e3f6ee;border-radius:14px;text-align:center">
+      <b style="display:block;font-size:15px;color:#0b6b48">جمعيتك مش مشتركة؟</b>
+      <span style="display:block;font-size:13px;color:#2f5d4a;margin-top:4px;line-height:1.8">سجلها، وعرض السعر هيظهرلك على طول ويوصلك على الإيميل.</span>
+      <a class="btn" href="https://elzieni2007-crypto.github.io/tanmoyeen-masr/?form=funding" target="_blank" rel="noopener" style="background:#127a45;text-decoration:none;margin-top:10px">📝 سجل جمعيتك</a>
+    </div>
+    <div id="s-form" class="hide" style="text-align:right;margin-top:6px">
+      <label for="s-org">اسم الجمعية المشتركة</label><input id="s-org" maxlength="150">
+      <label for="s-ph">رقم موبايلك</label><input id="s-ph" type="tel" dir="ltr" maxlength="20">
+    </div>
     <div class="row"><button class="btn" id="s-req" style="background:#1f9d55">ابعت طلب للإدارة</button><button class="btn ghost" data-out>تسجيل خروج</button></div><div class="msg" id="m-state"></div><p style="margin-top:14px;font-size:13px;color:#5b6b80">للمساعدة: <a href="mailto:support@tanmoyeenmasr.com" dir="ltr">support@tanmoyeenmasr.com</a></p></div>
 </div>
 
@@ -171,7 +180,10 @@ $('b-chpass').onclick=async()=>{try{await pwReset(auth.currentUser.email);msg('m
 let ORG=null,ORGID=null,ME=null,MEMS=[];
 const ROLE={owner:'مدير الحساب',editor:'مُعِد',reviewer:'مراجع'};
 const ROLEH={owner:'تضيف الزملاء وتدير الفريق وتعدّل كل حاجة',editor:'تكتب وتعدّل الملف التعريفي والمقترحات والموازنة',reviewer:'تقرا وتكتب ملاحظات من غير ما تعدّل'};
-function blocked(ic,t,p){$('s-ic').textContent=ic;$('s-t').textContent=t;$('s-p').textContent=p;$('m-state').className='msg';const b=$('s-req');b.disabled=false;b.textContent='ابعت طلب للإدارة';show('v-state')}
+let NOLINK=false;
+function blocked(ic,t,p,mode){NOLINK=mode==='nolink';$('s-ic').textContent=ic;$('s-t').textContent=t;$('s-p').textContent=p;$('m-state').className='msg';const b=$('s-req');b.disabled=false;
+  $('s-new').classList.toggle('hide',!NOLINK);$('s-form').classList.add('hide');
+  b.textContent=NOLINK?'جمعيتك مشتركة وواجهتك مشكلة؟ ابعت بياناتك للإدارة':'ابعت طلب للإدارة';b.style.whiteSpace=NOLINK?'normal':'';show('v-state')}
 // الطلب بيوصل لصندوق «رسائل التواصل» في لوحة الأدمن
 // عرض السعر للحساب التجريبي: نفس صفحة العرض اللي الأدمن بيبعتها، والجمعية توافق منها
 async function openQuote(btn,box){const w=window.open('about:blank','_blank');btn.disabled=true;const t=btn.textContent;btn.textContent='⏳ بنجهز العرض…';
@@ -180,9 +192,16 @@ async function openQuote(btn,box){const w=window.open('about:blank','_blank');bt
     else{if(w)w.close();msg(box,'✅ وصلنا طلبك، وهنبعتلكم عرض السعر على الإيميل أو واتساب خلال يوم عمل',true)}}
   catch(x){if(w)w.close();msg(box,em(x))}finally{btn.disabled=false;btn.textContent=t}}
 $('d-quote').onclick=()=>openQuote($('d-quote'),'m-quote');
-$('s-req').onclick=async()=>{const b=$('s-req'),u=auth.currentUser;if(ORG&&ORG.plan==='trial'){openQuote(b,'m-state');return}b.disabled=true;
+$('s-req').onclick=async()=>{const b=$('s-req'),u=auth.currentUser;if(ORG&&ORG.plan==='trial'){openQuote(b,'m-state');return}
+  let extra='';
+  if(NOLINK){// جمعية مشتركة وفي مشكلة في الدخول: نطلب اسم الجمعية والموبايل علشان الإدارة تقدر تضيفه أو تكلمه
+    if($('s-form').classList.contains('hide')){$('s-form').classList.remove('hide');b.textContent='ابعت للإدارة';b.style.whiteSpace='';$('s-org').focus();return}
+    const org=$('s-org').value.trim(),ph=$('s-ph').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'');
+    if(org.length<3)return msg('m-state','اكتب اسم الجمعية المشتركة');if(ph.replace(/\D/g,'').length<8)return msg('m-state','اكتب رقم موبايلك صح');
+    extra=' — الجمعية: '+org+' — الموبايل: '+ph}
+  b.disabled=true;
   try{await db.collection('contact_messages').add({name:(ORG&&ORG.name)||u.email,info:u.email,type:'منصة الفرص: حساب جمعية',
-      msg:$('s-t').textContent+' — '+$('s-p').textContent,timestamp:firebase.firestore.FieldValue.serverTimestamp(),status:'unread'});
+      msg:(NOLINK?'عضو في جمعية مشتركة ومش قادر يدخل (الإيميل مش مربوط)':$('s-t').textContent+' — '+$('s-p').textContent)+extra,timestamp:firebase.firestore.FieldValue.serverTimestamp(),status:'unread'});
     b.textContent='✅ اتبعت';msg('m-state','وصلنا طلبك وهنتواصل معاك على الإيميل أو الموبايل المسجل.',true)}
   catch(x){b.disabled=false;msg('m-state',em(x))}};
 
@@ -239,9 +258,9 @@ auth.onAuthStateChanged(async u=>{
   try{us=await db.collection('users').doc(u.uid).get()}catch(e){blocked('⚠️','مش قادرين نحمّل بيانات الحساب','جرّب تاني بعد شوية. لو المشكلة فضلت تواصل معانا.');return}
   // أول دخول بعد إنشاء الحساب مباشرة: ممكن مستند الربط يتأخر ثواني، فنعيد المحاولة قبل ما نقول إن الحساب مش مربوط
   for(let i=0;i<3&&!us.exists;i++){await new Promise(r=>setTimeout(r,1500));try{await u.getIdToken(true);us=await db.collection('users').doc(u.uid).get({source:'server'})}catch(e){}}
-  if(!us.exists){ORG=null;blocked('🔒','الإيميل ده مش مربوط بحساب جمعية','لو جمعيتك مشتركة، اطلب من مدير الحساب يضيفك، أو تواصل معانا.');return}
+  if(!us.exists){ORG=null;blocked('🔒','الإيميل ده مش مربوط بحساب جمعية','لو جمعيتك مشتركة، اطلب من مدير الحساب يضيفك من «فريق الجمعية».','nolink');return}
   const UD=us.data()||{};ORGID=UD.orgId||'';const MANY=[...new Set([...(UD.orgs||[]),...(ORGID?[ORGID]:[])])];
-  if(!MANY.length){ORG=null;blocked('🔒','الإيميل ده مش مربوط بحساب جمعية','لو جمعيتك مشتركة، اطلب من مدير الحساب يضيفك، أو تواصل معانا.');return}
+  if(!MANY.length){ORG=null;blocked('🔒','الإيميل ده مش مربوط بحساب جمعية','لو جمعيتك مشتركة، اطلب من مدير الحساب يضيفك من «فريق الجمعية».','nolink');return}
   // الشخص ممكن يبقى في أكتر من جمعية: لو الجمعية المفتوحة مش متاحة له، نفتح أول جمعية نشطة
   let LIST=null;
   if(MANY.length>1||!ORGID){try{LIST=(await team({action:'mine'})).orgs}catch(e){LIST=null}}
