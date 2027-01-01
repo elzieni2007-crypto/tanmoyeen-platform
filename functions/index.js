@@ -597,7 +597,7 @@ exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.en
     // ---------- الجمعيات (من غير تسجيل دخول) ----------
     if(action==='check'||action==='request'){
       if(!await rateOk(req,action==='check'?15:6,'fpv_'+action))return bad(res,429,'محاولات كتير من نفس الجهاز. جرب كمان ساعة، أو كلمنا على واتساب');
-      const code=normCode(b.code);if(!V_RE.test(code))return bad(res,400,'الكود مش مكتوب صح. شكله زي كده: TM26-A-8EH2');
+      const code=normCode(b.code);if(!V_RE.test(code))return bad(res,400,'الكود مش مكتوب صح. شكله زي كده: TM26-A-XXXX');
       const ref=db.doc('fp_vouchers/'+code),snap=await ref.get();if(!snap.exists)return bad(res,404,'الكود ده مش موجود. راجعه تاني');
       const v={code,...snap.data()};
       if(v.type==='E')return bad(res,409,'الكود ده مقعد تدريب Enablix، ومش بيتفعل على منصة الفرص. هنتواصل معاكم بخصوص التدريب');
