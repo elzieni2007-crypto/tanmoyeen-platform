@@ -579,6 +579,14 @@ async function applyMonths(orgId,n,code,by){const ref=db.doc('orgs/'+orgId);
     tx.update(ref,{paidUntil:Timestamp.fromDate(nu),updatedAt:FieldValue.serverTimestamp()});
     tx.set(ref.collection('log').doc(),{action:'voucher_months',code,months:n,from:cur?Timestamp.fromDate(cur):null,to:Timestamp.fromDate(nu),by,at:FieldValue.serverTimestamp()});return nu})}
 const vLog=(code,what,extra)=>db.collection('fp_vouchers').doc(code).collection('log').add(Object.assign({what,at:FieldValue.serverTimestamp()},extra||{}));
+// تسجيل الهدية في الحسابات: حركة في receipts بمبلغ صفر ونوع gift (مش إيصال رسمي: من غير رقم مسلسل ولا نسخة عامة)،
+// والقيمة المتنازل عنها في waivedValue كمعلومة بس، علشان الإيراد مايتنفخش وتقرير الحسابات يطلّع إجمالي الهدايا والإعفاءات لوحده
+async function vGift(id,d){const ymd=x=>x?new Date(x.getTime()+2*3600e3).toISOString().slice(0,10):'';
+  const rec={no:id,kind:'gift',amount:0,status:'valid',source:'fpvoucher',token:'',giftType:d.giftType,waivedValue:Math.max(0,Math.round(+d.value||0)),
+    months:+d.months||0,creditMonths:+d.creditMonths||0,from:ymd(d.from),to:ymd(d.to),reason:d.reason||'',voucherCode:d.code||'',note:d.note||'',
+    bookingId:d.bookingId||'',orgId:d.orgId||'',assoc:d.assoc||'',date:ymd(new Date()),issuedBy:d.by||'',issuedAt:FieldValue.serverTimestamp()};
+  try{await db.doc('receipts/'+id).set(rec,{merge:true});return true}catch(e){console.error('vGift',id,e);return false}}
+const vReason=code=>'قسيمة هدية استفتاء 2026 ('+code+')';
 const vPrice=c=>({setup:+c.setupPrice||0,monthly:+c.monthly||0,annualMonths:+c.annualMonths||10});
 const egp=n=>Number(n||0).toLocaleString('en-US')+' ج.م';
 // إيميل للجمعية بعد الموافقة: الهدية اتفعّلت، وإيه اللي جاي، وإيه اللي هتدفعه بالظبط (علشان محدش يفتكر إن المنصة مجانية)
@@ -692,6 +700,13 @@ exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.en
       await led.set({codes:FieldValue.arrayUnion(code),months:FieldValue.increment(n),...(eff.exempt?{exemptBy:code}:{}),bookingId:T.bookingId,orgId:T.orgId,name:T.name,updatedAt:now},{merge:true});
       const appr={by,at:now,bookingId:T.bookingId,orgId:T.orgId,name:T.name,gov:T.gov,effect:{exempt:eff.exempt,months:eff.months,creditEgp:eff.creditEgp,creditMonths:eff.creditMonths},warn:eff.warn,quoteUpdated:quoteUpd,monthsApplied:applied,pendingMonths:n-applied,note:clip(b.note||'',300)};
       await ref.update({status:n-applied>0?'approved':'applied',appr,updatedAt:now});
+      // تسجيل في الحسابات: الإعفاء وقت الموافقة، والشهور لما تتطبق فعلا
+      if(eff.exempt){const paidS=+eff.creditEgp||0;
+        await vGift('GIFT-'+code+'-setup',{giftType:'setup_waiver',value:(+T.setupPrice||cfg.setupPrice)-paidS,reason:vReason(code),code,bookingId:T.bookingId,orgId:T.orgId,assoc:T.name,by,
+          note:'إعفاء من رسوم التأسيس'+(paidS?'. المدفوع من التأسيس ('+paidS+' ج.م) اتحول لـ '+(+eff.creditMonths||0)+' شهور اشتراك (مش هدية)':'')})}
+      if(applied>0&&newUntil)await vGift('GIFT-'+code+'-months',{giftType:'free_months',months:eff.months,creditMonths:eff.creditMonths,value:(+eff.months||0)*(+T.monthly||cfg.monthly),
+        from:addMon(newUntil,-applied),to:newUntil,reason:vReason(code),code,bookingId:T.bookingId,orgId:T.orgId,assoc:T.name,by,
+        note:eff.months+' شهور مجانا'+(eff.creditMonths?' + '+eff.creditMonths+' شهور من المدفوع في التأسيس (مش هدية)':'')});
       // عرض السعر: لو الحجز معفى ومالوش عرض ساري، يتعمل عرض جديد (بيطلع بالإعفاء تلقائي)، وبعدين إيميل للجمعية بالتفاصيل
       let quoteUrl='',mailed=false;
       try{const w=T.bookingId?await db.doc('funding_waitlist/'+T.bookingId).get():null,wd=w&&w.exists?{id:w.id,...w.data()}:null;
@@ -707,6 +722,9 @@ exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.en
       const o=orgId?(await db.doc('orgs/'+orgId).get()).data():null;if(!o)return bad(res,409,'الجمعية لسه مالهاش حساب على المنصة');if(o.plan==='trial')return bad(res,409,'حساب الجمعية لسه تجريبي. الشهور بتتطبق بعد الاشتراك المدفوع');
       const n=+v.appr.pendingMonths,nu=await applyMonths(orgId,n,code,by);
       await ref.update({status:'applied','appr.orgId':orgId,'appr.monthsApplied':FieldValue.increment(n),'appr.pendingMonths':0,updatedAt:FieldValue.serverTimestamp()});
+      const ef=v.appr.effect||{},fm=ef.months!=null?+ef.months:n,cm=ef.creditMonths!=null?+ef.creditMonths:0;
+      await vGift('GIFT-'+code+'-months',{giftType:'free_months',months:fm,creditMonths:cm,value:fm*(+cfg.monthly||750),from:addMon(nu,-n),to:nu,reason:vReason(code),code,
+        bookingId:v.appr.bookingId||'',orgId,assoc:v.appr.name||o.name||'',by,note:fm+' شهور مجانا'+(cm?' + '+cm+' شهور من المدفوع في التأسيس (مش هدية)':'')});
       await vLog(code,'months_applied',{by,months:n,orgId});return res.json({ok:true,until:nu.toISOString()})}
     return bad(res,400,'طلب غير معروف')}
   catch(e){console.error('fpvoucher',e);return bad(res,500,'حصلت مشكلة. جرب تاني')}
