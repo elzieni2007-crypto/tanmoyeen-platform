@@ -403,7 +403,8 @@ async function quoteRequest(b,cfg){
   const waTxt='السلام عليكم أستاذ/ة '+contactName+'، معاك فريق منصة الفرص من تنمويين مصر بخصوص عرض السعر'+(r.no?' رقم '+r.no:'')+' لجمعية '+orgName+'. لو عندكم أي استفسار احنا موجودين.';
   const rows=[['الجمعية',orgName],['رقم الإشهار',reg],['المحافظة',gov],['المسؤول',contactName],['الموبايل',phone],['الإيميل',email],['العرض',r.no||(r.pending?'مستني تجهيز يدوي':'')],['الحالة',isNew?'حجز جديد من فورم عرض السعر':(r.existing?'كان عليه عرض قبل كده واتبعتله تاني':'حجز قديم واتعمله عرض')]];
   const canMail=!recent&&await mailBudget();
-  if(canMail)await mailSafe(NOTIFY_EMAIL,'📄 طلب عرض سعر جديد – '+orgName,mailWrap('طلب عرض سعر جديد',
+  // إيميل الأدمن بيتبعت بس لو العرض محتاج تجهيز يدوي (مفيش عرض افتراضي)، غير كده الموافقة على العرض هي اللي بيوصلها إيميل
+  if(canMail&&!r.url)await mailSafe(NOTIFY_EMAIL,'📄 طلب عرض سعر محتاج تجهيز – '+orgName,mailWrap('طلب عرض سعر جديد',
     '<table style="width:100%;border-collapse:collapse">'+rows.map(x=>'<tr><td style="padding:6px 0;color:#5b6b80;width:110px">'+escH(x[0])+'</td><td style="padding:6px 0;font-weight:700">'+escH(x[1])+'</td></tr>').join('')+'</table>'+
     (r.url?'<p><a href="'+escH(r.url)+'">افتح العرض اللي وصل للجمعية</a></p>':'<p style="color:#b42318">مفيش عرض افتراضي متحدد في الأدمن، فالجمعية مستنية العرض منك.</p>')+
     '<p><a href="https://wa.me/2'+escH(phone)+'?text='+encodeURIComponent(waTxt)+'" style="display:inline-block;background:#127a45;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:700">💬 تابع معاهم على واتساب</a></p>'));
