@@ -435,8 +435,18 @@ const ready=new Promise((res,rej)=>{auth.onAuthStateChanged(async u=>{
     ORG=o.data()||{};ME=m.data()||{};ROLE=ME.role||'';
     const until=ORG.paidUntil&&ORG.paidUntil.toDate?ORG.paidUntil.toDate():null;
     if(ORG.status!=='active'||!until||until<new Date()||ME.status!=='active'){location.replace(PORTAL);return}
+    if(ORG.plan!=='trial')setTimeout(showNY,1200);
     res()}catch(e){if(SUP){supFail('مش قادرين نفتح حساب الجمعية',(e&&e.message==='noorg'?'الجمعية دي مش موجودة أو اتحذفت.':'حصلت مشكلة في التحميل ('+((e&&(e.code||e.message))||'')+'). اعمل تحديث للصفحة، ولو فضلت ابعت الرسالة دي للدعم.'));return}location.replace(PORTAL)}})});
 window.FP.ready=ready;
+// إشعار هدية العام الجديد 2027: للمشتركين بالدفع بس، مرة واحدة لكل مستخدم على الجهاز، ولحد آخر يناير
+function showNY(){const K='tm_ny2027_'+ORGID;try{if(localStorage.getItem(K)||new Date()>new Date('2027-02-01T00:00:00+02:00'))return}catch(e){}
+  const d=document.createElement('div');d.id='nyov';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<style>#nyov{position:fixed;inset:0;background:#0b1a33b3;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}#nyov .b{background:#fff;border-radius:18px;max-width:560px;width:100%;overflow:hidden;box-shadow:0 20px 60px #0005;text-align:center;font-family:inherit}#nyov img{width:100%;display:block}#nyov .t{padding:16px 20px 6px;font-size:20px;font-weight:800;color:#1a3a6e}#nyov p{margin:0;padding:0 20px;color:#44546a;line-height:1.8;font-size:15px}#nyov button{margin:16px auto 20px;background:#1a3a6e;color:#fff;border:0;border-radius:12px;padding:11px 28px;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}</style>'+
+    '<div class="b"><img src="ny2027.webp" alt="هدية العام الجديد: شهر اشتراك مجاني"><div class="t">🎉 كل سنة وانتم طيبين</div>'+
+    '<p>هديتكم بمناسبة السنة الجديدة: <b>شهر اشتراك مجاني</b> اتضاف على مدة اشتراككم في منصة الفرص، من غير أي خطوة منكم.<br>شكرا إنكم كنتم من أول الجمعيات اللي وثقت في المنصة 💚</p>'+
+    '<button type="button">شكرا 🌿</button></div>';
+  const close=()=>{try{localStorage.setItem(K,'1')}catch(e){}d.remove()};
+  d.querySelector('button').onclick=close;d.onclick=e=>{if(e.target===d)close()};document.body.appendChild(d);d.querySelector('button').focus()}
 const canWrite=()=>ROLE==='owner'||ROLE==='editor';
 const roDeny=()=>{if(window.toast)toast('صلاحيتك «مراجع»: تقدر تشوف وتعلّق بس، والتعديل لمدير الحساب أو المُعِد');return Promise.reject(Object.assign(new Error('read-only'),{code:'permission-denied',quiet:true}))};
 
