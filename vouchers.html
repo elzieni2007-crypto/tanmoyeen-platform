@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قسايم هدايا الاستفتاء | أدمن منصة الفرص</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="tanmoyeen_icon_1024.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#11243a;--mut:#64758a;--pri:#1a3a6e;--acc:#0f8a5f;--bg:#f4f7fb;--line:#e2e9f1;--red:#b33a3a;--amb:#a86300}
+*{box-sizing:border-box}body{margin:0;font-family:Cairo,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 14px 60px}.narrow{max-width:420px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}p{color:var(--mut);font-size:14px;line-height:1.7;margin:0 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 4px 16px rgba(17,36,58,.05)}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #d3dee8;border-radius:10px;font:inherit;font-size:14px;background:#fff}
+textarea{min-height:120px;direction:ltr;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.btn{display:inline-block;padding:9px 14px;border:0;border-radius:10px;background:var(--pri);color:#fff;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:default}.btn.g{background:#127a45}.btn.r{background:#fbe6e6;color:var(--red)}.btn.l{background:#eef3ff;color:var(--pri)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;white-space:nowrap}
+.s-available{background:#eef3ff;color:var(--pri)}.s-requested{background:#fdf0d7;color:var(--amb)}.s-approved{background:#fdf0d7;color:#7a4b00}.s-applied{background:#e0f4ec;color:var(--acc)}.s-expired{background:#eceff3;color:#6b7785}.s-track{background:#f1ecfb;color:#5b3fa0}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}th{color:var(--mut);font-size:12px}
+.code{direction:ltr;font-family:ui-monospace,Consolas,monospace;font-weight:800;white-space:nowrap}
+.warn{background:#fff7e0;border:1px solid #f1d98e;color:#6b4a00;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.7;margin:8px 0}.warn li{margin-inline-start:16px}
+.block{background:#fbe6e6;border:1px solid #f0bcbc;color:var(--red);border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;margin:8px 0}
+.eff{background:#e3f6ee;border:1px solid #9fdcc2;border-radius:10px;padding:8px 10px;font-size:13.5px;margin:8px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.grid2{grid-template-columns:1fr}table{font-size:12px}}
+.req{border:1.5px solid #f1d98e}.muted{color:var(--mut);font-size:12.5px}
+.msg{margin-top:10px;font-size:13.5px;border-radius:10px;padding:9px;display:none}.msg.err{display:block;background:#fbe6e6;color:var(--red)}.msg.ok{display:block;background:#e0f4ec;color:var(--acc)}
+.hide{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.res{border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px;cursor:pointer}.res:hover{border-color:var(--pri)}
+details summary{cursor:pointer;font-weight:800;color:var(--pri)}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.stat div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:13px}.stat b{font-size:18px;color:var(--pri);margin-inline-end:4px}
+</style>
+</head>
+<body>
+<div class="wrap narrow" id="v-login">
+  <div class="card" style="margin-top:40px">
+    <h1>قسايم هدايا الاستفتاء</h1><p>صفحة الأدمن. ادخل بحساب elzieni2007@gmail.com.</p>
+    <button class="btn" id="b-google" style="width:100%">الدخول بحساب Google</button>
+    <details style="margin-top:12px"><summary>أو بالإيميل وكلمة المرور</summary>
+      <label for="em">الإيميل</label><input id="em" type="email" dir="ltr"><label for="pw">كلمة المرور</label><input id="pw" type="password" dir="ltr">
+      <button class="btn l" id="b-login" style="width:100%;margin-top:10px">دخول</button></details>
+    <div class="msg" id="m-login"></div>
+  </div>
+</div>
+
+<div class="wrap hide" id="v-main">
+  <div class="top"><div><h1>🎁 قسايم هدايا استفتاء 2026</h1><div class="muted" id="cfgline"></div></div>
+    <div class="row"><button class="btn l" id="b-reload">تحديث</button><button class="btn l" id="b-out">خروج</button></div></div>
+  <div class="stat" id="stats"></div>
+  <div id="reqs"></div>
+  <div id="pend"></div>
+  <div class="card">
+    <h2>كل القسايم</h2>
+    <div class="chips" id="fst"></div>
+    <div class="chips" id="fty"></div>
+    <input id="q" placeholder="دور بالكود أو اسم الجمعية أو المتطوع">
+    <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>الكود</th><th>النوع</th><th>باسم</th><th>الهدية</th><th>الحالة</th><th>الجمعية المستفيدة</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+  <div class="card"><details><summary>⚙️ إعدادات قواعد التداخل</summary>
+    <p style="margin-top:8px">القواعد دي بتتطبق وقت الموافقة على أي قسيمة. تقدر تغيرها في أي وقت.</p>
+    <div class="grid2">
+      <div><label>آخر يوم للصلاحية (بتوقيت القاهرة)</label><input id="c-deadline" type="date"></div>
+      <div><label>قسيمة إعفاء والإعفاء اتطبق قبل كده = كام شهر؟</label><input id="c-vWhenExempted" type="number" min="0"></div>
+      <div><label>قسيمة إعفاء والجمعية دافعة رسوم التأسيس = كام شهر؟</label><input id="c-aWhenSetupPaid" type="number" min="0"></div>
+      <div><label>أقصى شهور مجانية للجمعية الواحدة (0 = من غير حد)</label><input id="c-maxMonths" type="number" min="0"></div>
+      <div><label>رسوم التأسيس الافتراضية (لو الحجز مفيهوش عرض)</label><input id="c-setupPrice" type="number" min="0"></div>
+      <div><label>الاشتراك الشهري الافتراضي</label><input id="c-monthly" type="number" min="0"></div>
+    </div>
+    <button class="btn" id="b-cfg" style="margin-top:12px">احفظ الإعدادات</button><div class="msg" id="m-cfg"></div>
+  </details></div>
+  <div class="card"><details><summary>📥 تسجيل الأكواد (seed)</summary>
+    <p style="margin-top:8px">الصق الجدول هنا سطر لكل كود، والأعمدة مفصولة بـ Tab (زي ما بتتنسخ من جدول). الأكواد مش بتتحفظ في أي ملف على GitHub.<br>
+      A: الكود، الجمعية، المحافظة، السبب، الهدية · V: الكود، المتطوع، المركز · E: الكود، الجمعية<br>الكود الموجود بيتحدث لو لسه متاح، والمستخدم مش بيتلمس.</p>
+    <textarea id="seed" placeholder="TM26-A-8EH2	جمعية ...	الفيوم	المركز الأول	3 شهور + إعفاء"></textarea>
+    <button class="btn" id="b-seed" style="margin-top:8px">سجل الأكواد</button><div class="msg" id="m-seed"></div>
+  </details></div>
+</div>
+
+<div class="wrap narrow hide" id="v-no"><div class="card" style="margin-top:40px;text-align:center"><h1>🔒 للأدمن بس</h1><p id="no-t"></p><button class="btn l" id="b-out2">خروج</button></div></div>
+
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyCk98_i0ozMuQumsO4PUDpXGRga5aWI4C8",authDomain:"tanmoyeen-masr26.firebaseapp.com",projectId:"tanmoyeen-masr26",
+  storageBucket:"tanmoyeen-masr26.firebasestorage.app",messagingSenderId:"335780209700",appId:"1:335780209700:web:c2839bb31364b5b18664b1"};
+firebase.initializeApp(firebaseConfig);const auth=firebase.auth();auth.languageCode='ar';if(window.TM_EMU)auth.useEmulator(TM_EMU.auth);
+const URL_V=(window.TM_EMU&&TM_EMU.voucher)||'https://us-central1-tanmoyeen-masr26.cloudfunctions.net/fpvoucher';
+const ADMIN='elzieni2007@gmail.com';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const show=id=>['v-login','v-main','v-no'].forEach(x=>$(x).classList.toggle('hide',x!==id));
+function msg(id,t,ok){const m=$(id);m.className='msg '+(ok?'ok':'err');m.textContent=t}
+async function api(body){const tok=await auth.currentUser.getIdToken();const r=await fetch(URL_V,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||('خطأ '+r.status));return j}
+const ST={available:'متاحة',requested:'مطلوبة',approved:'مستنية تطبيق الشهور',applied:'مفعّلة',expired:'منتهية',track:'متابعة بس (Enablix)'};
+const TY={A:'جمعية',V:'متطوع',E:'Enablix'};
+const gift=g=>{const p=[];if(g&&g.exempt)p.push('إعفاء');if(g&&g.months)p.push(g.months+' شهور');return p.join(' + ')||'متابعة بس'};
+const effTxt=e=>{const p=[];if(e.exempt)p.push('إعفاء من رسوم التأسيس');if(e.months)p.push(e.months+' شهور مجانا');if(e.creditMonths)p.push(e.creditMonths+' شهور من المدفوع في التأسيس');return p.join(' + ')||'مفيش هدية هتتطبق'};
+const dt=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?'':d.toLocaleString('ar-EG-u-nu-latn',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Africa/Cairo'})};
+let D={vouchers:[],cfg:{}},F={st:'all',ty:'all',q:''};
+
+$('b-google').onclick=async()=>{try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){msg('m-login',e.message)}};
+$('b-login').onclick=async()=>{try{await auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value)}catch(e){msg('m-login','الإيميل أو كلمة المرور غلط')}};
+$('b-out').onclick=$('b-out2').onclick=()=>auth.signOut();
+$('b-reload').onclick=()=>load();
+auth.onAuthStateChanged(async u=>{if(!u)return show('v-login');
+  if(u.email!==ADMIN||!u.emailVerified){$('no-t').textContent='الحساب ده ('+u.email+') مش حساب الأدمن'+(u.email===ADMIN&&!u.emailVerified?'، أو الإيميل لسه مش متأكد':'')+'.';return show('v-no')}
+  show('v-main');load()});
+
+async function load(){$('reqs').innerHTML='<div class="card muted">⏳ بحمل القسايم…</div>';
+  try{D=await api({action:'list'});render()}catch(e){$('reqs').innerHTML='<div class="card"><div class="block">'+esc(e.message)+'</div></div>'}}
+function render(){const V=D.vouchers,c=D.cfg;
+  $('cfgline').textContent='صالحة لحد '+c.deadline+' · إعفاء مكرر = '+c.vWhenExempted+' شهور · التأسيس مدفوع = '+c.aWhenSetupPaid+' شهور · أقصى شهور للجمعية: '+(+c.maxMonths||'من غير حد');
+  ['deadline','vWhenExempted','aWhenSetupPaid','maxMonths','setupPrice','monthly'].forEach(k=>{const el=$('c-'+k);if(el&&document.activeElement!==el)el.value=c[k]==null?'':c[k]});
+  const cnt=k=>V.filter(v=>v.view===k).length;
+  $('stats').innerHTML='<div><b>'+V.length+'</b>قسيمة</div>'+Object.keys(ST).map(k=>'<div><b>'+cnt(k)+'</b>'+ST[k]+'</div>').join('');
+  // الطلبات اللي مستنية مراجعة
+  const R=V.filter(v=>v.status==='requested');
+  $('reqs').innerHTML=R.length?'<h2>📨 طلبات مستنية مراجعة ('+R.length+')</h2>'+R.map(reqCard).join(''):'';
+  const P=V.filter(v=>v.status==='approved');
+  $('pend').innerHTML=P.length?'<h2>⏳ شهور مستنية التطبيق ('+P.length+')</h2>'+P.map(v=>'<div class="card"><div class="row" style="justify-content:space-between"><div><span class="code">'+esc(v.code)+'</span> · '+esc(v.appr.name||'')+
+    '<div class="muted">'+(+v.appr.pendingMonths)+' شهور مستنية. '+(v.ready?'الجمعية اشتركت، والشهور جاهزة للتطبيق.':'بتتطبق لما الجمعية تشترك بالدفع (حسابها لسه مش موجود أو تجريبي).')+'</div></div>'+
+    '<button class="btn g" data-apply="'+esc(v.code)+'"'+(v.ready?'':' disabled')+'>طبّق الشهور</button></div></div>').join(''):'';
+  // الفلاتر
+  $('fst').innerHTML=[['all','الكل']].concat(Object.entries(ST)).map(([k,t])=>'<button class="chip'+(F.st===k?' on':'')+'" data-fst="'+k+'">'+t+'</button>').join('');
+  $('fty').innerHTML=[['all','كل الأنواع']].concat(Object.entries(TY)).map(([k,t])=>'<button class="chip'+(F.ty===k?' on':'')+'" data-fty="'+k+'">'+t+'</button>').join('');
+  const q=F.q.trim();
+  const L=V.filter(v=>(F.st==='all'||v.view===F.st)&&(F.ty==='all'||v.type===F.ty)&&(!q||[v.code,v.assoc,v.volunteer,v.gov,v.appr&&v.appr.name,v.req&&v.req.name].join(' ').toLowerCase().includes(q.toLowerCase())));
+  $('tb').innerHTML=L.map(v=>'<tr><td class="code">'+esc(v.code)+'</td><td>'+TY[v.type]+'</td><td>'+esc(v.type==='V'?(v.volunteer||'')+(v.rank?' (المركز '+v.rank+')':''):(v.assoc||''))+(v.gov?'<div class="muted">'+esc(v.gov)+'</div>':'')+(v.reason?'<div class="muted">'+esc(v.reason)+'</div>':'')+'</td>'+
+    '<td>'+gift(v.gift)+'</td><td><span class="pill s-'+v.view+'">'+ST[v.view]+'</span></td>'+
+    '<td>'+esc((v.appr&&v.appr.name)||(v.req&&v.req.name)||'')+(v.appr?'<div class="muted">'+effTxt(v.appr.effect||{})+' · '+dt(v.appr.at)+'</div>':'')+'</td>'+
+    '<td>'+(v.type!=='E'&&v.view==='available'?'<button class="btn l" data-manual="'+esc(v.code)+'">تفعيل لجمعية</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7" class="muted">مفيش قسايم</td></tr>';
+}
+function effBox(e){if(!e)return '';return (e.block?'<div class="block">⛔ '+esc(e.block)+'</div>':'')+
+  '<div class="eff">🎁 اللي هيتطبق: <b>'+esc(effTxt(e))+'</b>'+(e.target?'<div class="muted">على: '+esc(e.target.name||'')+(e.target.gov?' – '+esc(e.target.gov):'')+' · '+(e.target.orgId?(e.target.paidPlan?'مشتركة':'حساب تجريبي'):'لسه مالهاش حساب (حجز بس)')+(e.target.paidSetup?' · دافعة '+(+e.target.paidSetup).toLocaleString('en-US')+' من التأسيس':'')+'</div>':'')+'</div>'+
+  (e.warn&&e.warn.length?'<div class="warn">⚠️ راجع قبل الموافقة:<ul>'+e.warn.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>':'')}
+function reqCard(v){const r=v.req||{};
+  return '<div class="card req" id="rc-'+esc(v.code)+'"><div class="row" style="justify-content:space-between"><div><span class="code">'+esc(v.code)+'</span> · قسيمة '+TY[v.type]+' · '+gift(v.gift)+'</div><span class="muted">'+dt(r.at)+'</span></div>'+
+    '<div class="grid2" style="margin-top:8px"><div><div class="muted">القسيمة باسم</div><b>'+esc(v.type==='V'?'المتطوع: '+(v.volunteer||''):(v.assoc||''))+'</b>'+(v.gov?' – '+esc(v.gov):'')+'</div>'+
+    '<div><div class="muted">الجمعية اللي طلبت</div><b>'+esc(r.name||'')+'</b>'+(r.gov?' – '+esc(r.gov):'')+'<div class="muted">موبايل '+esc(r.phone||'')+(r.contact?' · '+esc(r.contact):'')+(v.eff&&v.eff.sim!=null?' · تشابه الاسم '+Math.round(v.eff.sim*100)+'%':'')+'</div></div></div>'+
+    effBox(v.eff)+'<div class="pick"></div>'+
+    '<div class="row" style="margin-top:8px"><button class="btn g" data-ok="'+esc(v.code)+'"'+(v.eff&&v.eff.block?' disabled':'')+'>✅ موافقة</button><button class="btn l" data-other="'+esc(v.code)+'">اختار جمعية تانية</button><button class="btn r" data-no="'+esc(v.code)+'">رفض</button></div><div class="msg"></div></div>'}
+
+// اختيار جمعية (للتفعيل اليدوي أو لتغيير الجمعية في الطلب)
+function picker(box,code){box.innerHTML='<div class="card" style="background:#f8fafc;margin-top:8px"><label>دور على الجمعية بالاسم</label><input class="pq" placeholder="اكتب جزء من اسم الجمعية"><div class="pr muted"></div><div class="pe"></div></div>';
+  const inp=box.querySelector('.pq'),pr=box.querySelector('.pr'),pe=box.querySelector('.pe');let t=null;inp.focus();
+  inp.oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{if(inp.value.trim().length<2){pr.innerHTML='';return}pr.textContent='⏳';
+    try{const j=await api({action:'search',q:inp.value});pr.innerHTML=j.items.map((x,i)=>'<div class="res" data-i="'+i+'"><b>'+esc(x.name)+'</b> – '+esc(x.gov||'')+' <span class="muted">· '+(x.kind==='org'?(x.plan==='trial'?'حساب تجريبي':'مشتركة'):'حجز بس')+' · تشابه '+Math.round(x.sim*100)+'%</span></div>').join('')||'مفيش نتايج';
+      pr.querySelectorAll('.res').forEach(el=>el.onclick=async()=>{const x=j.items[+el.dataset.i];pe.innerHTML='⏳';
+        try{const p=await api({action:'preview',code,bookingId:x.bookingId,orgId:x.orgId});
+          pe.innerHTML=effBox(p.eff)+'<button class="btn g"'+(p.eff.block?' disabled':'')+'>✅ وافق وفعّل لـ '+esc(x.name)+'</button><div class="msg"></div>';
+          pe.querySelector('.btn').onclick=()=>approve(code,{bookingId:x.bookingId,orgId:x.orgId},p.eff,pe.querySelector('.msg'))}catch(e){pe.innerHTML='<div class="block">'+esc(e.message)+'</div>'}})}catch(e){pr.textContent=e.message}},300)}}
+async function approve(code,tg,eff,m){
+  const lines=['تفعيل القسيمة '+code+' لـ «'+((eff&&eff.target&&eff.target.name)||'')+'»','الهدية: '+effTxt(eff||{})].concat((eff&&eff.warn||[]).map(w=>'⚠️ '+w));
+  if(!confirm(lines.join('\n\n')+'\n\nمتأكد؟'))return;
+  try{const j=await api(Object.assign({action:'approve',code},tg||{}));m.className='msg ok';m.textContent='✅ اتفعّلت: '+effTxt(j.eff)+(j.applied?' · اتضاف '+j.applied+' شهور على الاشتراك':'')+(j.pending?' · '+j.pending+' شهور مستنية الاشتراك':'');setTimeout(load,1200)}
+  catch(e){m.className='msg err';m.textContent=e.message}}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.fst){F.st=b.dataset.fst;render();return}if(b.dataset.fty){F.ty=b.dataset.fty;render();return}
+  if(b.dataset.ok){const v=D.vouchers.find(x=>x.code===b.dataset.ok),card=b.closest('.card');approve(v.code,{},v.eff,card.querySelector(':scope > .msg'));return}
+  if(b.dataset.other){const card=b.closest('.card');picker(card.querySelector('.pick'),b.dataset.other);return}
+  if(b.dataset.manual){const tr=b.closest('tr'),nx=document.createElement('tr');nx.innerHTML='<td colspan="7"></td>';if(tr.nextSibling&&tr.nextSibling.dataset&&tr.nextSibling.dataset.pk){tr.nextSibling.remove();return}nx.dataset.pk=1;tr.after(nx);picker(nx.firstChild,b.dataset.manual);return}
+  if(b.dataset.no){const reason=prompt('سبب الرفض (هيتسجل، والكود يرجع متاح):');if(reason===null)return;const card=b.closest('.card'),m=card.querySelector(':scope > .msg');
+    try{await api({action:'reject',code:b.dataset.no,reason});m.className='msg ok';m.textContent='اترفض والكود رجع متاح';setTimeout(load,900)}catch(x){m.className='msg err';m.textContent=x.message}return}
+  if(b.dataset.apply){if(!confirm('تطبيق الشهور على اشتراك الجمعية؟'))return;b.disabled=true;try{const j=await api({action:'applyMonths',code:b.dataset.apply});alert('✅ الاشتراك بقى لحد '+new Date(j.until).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric'}));load()}catch(x){alert(x.message);b.disabled=false}return}
+});
+$('q').oninput=()=>{F.q=$('q').value;render()};
+$('b-cfg').onclick=async()=>{const set={};['deadline','vWhenExempted','aWhenSetupPaid','maxMonths','setupPrice','monthly'].forEach(k=>set[k]=$('c-'+k).value);
+  try{const j=await api({action:'config',set});D.cfg=j.cfg;render();msg('m-cfg','اتحفظت الإعدادات',true)}catch(e){msg('m-cfg',e.message)}};
+$('b-seed').onclick=async()=>{const b=$('b-seed');b.disabled=true;try{const j=await api({action:'seed',text:$('seed').value});
+    msg('m-seed','اتسجل '+j.added+' كود جديد، واتحدث '+j.updated+'، واتساب '+j.skipped+' مستخدمين'+(j.bad.length?' · سطور مش مفهومة: '+j.bad.join(' | '):''),!j.bad.length);if(j.added||j.updated){$('seed').value='';load()}}
+  catch(e){msg('m-seed',e.message)}finally{b.disabled=false}};
+</script>
+</body>
+</html>

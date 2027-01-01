@@ -218,7 +218,10 @@ async function quoteFromBooking(w,o){
   const no='TM-FP-'+y+'-W'+String(n).padStart(3,'0'),tok=require('crypto').randomBytes(12).toString('hex');
   const today=new Date(),valid=+tpl.bq.valid||30,vu=new Date(today.getTime()+valid*864e5),P=tpl.pub;
   const assoc=o.name||w.orgName||'',contact=w.contactName||o.contactName||'';
-  const pub={bookingId:w.id,no,assoc,contact,setup:+P.setup||0,monthly:+P.monthly||0,annualMonths:+P.annualMonths||10,deposit:+P.deposit||0,cap:+P.cap||100,
+  // لو الحجز عليه قسيمة هدية بإعفاء من رسوم التأسيس: التأسيس 0، والجمعية بتدفع أول شهر اشتراك بس علشان تأكد مكانها
+  const vx=w.voucher&&w.voucher.exempt?w.voucher:null;
+  const pub={bookingId:w.id,no,assoc,contact,setup:vx?0:(+P.setup||0),monthly:+P.monthly||0,annualMonths:+P.annualMonths||10,deposit:vx?(+P.monthly||0):(+P.deposit||0),cap:+P.cap||100,
+    voucher:vx?{code:vx.code,exempt:true,note:'معفى من رسوم التأسيس بقسيمة هدية '+vx.code}:null,
     validUntil:arDate(vu),bankName:P.bankName||'',bankAcc:P.bankAcc||'',instapay:P.instapay||'',senderEmail:P.senderEmail||'',senderPhone:P.senderPhone||'',
     status:'open',source:'trial',updatedAt:now};
   const q=Object.assign({},tpl.bq,{assoc,contact,email:w.contactEmail||o.email||'',phone:w.phone||o.phone||'',no,date:new Date(today.getTime()+2*3600e3).toISOString().slice(0,10),valid,
@@ -511,3 +514,173 @@ exports.fpremind=onSchedule({schedule:'0 9 * * *',timeZone:'Africa/Cairo',region
     catch(e){failed++;console.error('fpremind mail',od.id,e&&e.message)}}
   await db.doc('fp_remind_log/'+today).set({orgs:orgs.size,watched:checked,sent,failed,at:FieldValue.serverTimestamp()},{merge:true});
   console.log('fpremind',today,{sent,failed,checked})});
+
+
+// ===== قسايم هدايا استفتاء 2026 (fpvoucher) =====
+// الأكواد متسجلة في fp_vouchers/{code} ومقفولة تماما من المتصفح (مفيش قواعد ليها = Firestore بيرفض أي قراءة أو كتابة)،
+// وكل التعامل معاها من هنا. الجمعية بتبعت الكود + الموبايل + رقم الإشهار، والطلب بيروح للأدمن يراجعه ويوافق.
+// قواعد التداخل إعدادات في fp_meta/vouchers وبتتغير من صفحة الأدمن (vouchers.html).
+const V_RE=/^TM26-[AVE]-[A-HJ-NP-Z2-9]{4}$/;
+const V_CFG0={deadline:'2027-03-31',vWhenExempted:3,aWhenSetupPaid:3,maxMonths:12,setupPrice:5000,monthly:750};
+const V_TYPES={A:'قسيمة جمعية',V:'قسيمة متطوع',E:'مقعد تدريب Enablix'};
+function normCode(x){let s=String(x||'').toUpperCase().replace(/[\s\u200f\u200e]/g,'').replace(/[–—_‐-]/g,'-');
+  if(/^TM26[AVE][A-Z0-9]{4}$/.test(s))s=s.slice(0,4)+'-'+s[4]+'-'+s.slice(5);
+  else if(/^TM26-[AVE][A-Z0-9]{4}$/.test(s))s=s.slice(0,6)+'-'+s.slice(6);
+  else if(/^TM26[AVE]-[A-Z0-9]{4}$/.test(s))s=s.slice(0,4)+'-'+s.slice(4);
+  return s}
+async function vCfg(){const d=await db.doc('fp_meta/vouchers').get().catch(()=>null);return Object.assign({},V_CFG0,(d&&d.exists&&d.data())||{})}
+const vExpired=cfg=>Date.now()>Date.parse(cfg.deadline+'T23:59:59+02:00');
+const giftTxt=g=>{const p=[];if(g&&g.exempt)p.push('إعفاء من رسوم التأسيس');if(g&&g.months)p.push(g.months+' شهور اشتراك مجاني');return p.join(' + ')||'—'};
+// توحيد أسماء الجمعيات للمقارنة: الحروف المتشابهة، والكلمات العامة اللي في أغلب الأسماء
+const AR_STOP=new Set(['جمعيه','جمعية','مؤسسه','مؤسسة','ال','لتنميه','لتنمية','تنميه','تنمية','المجتمع','المحلي','المحلى','الخيريه','الخيرية','للتنميه','للتنمية','و','ب','فرع']);
+function normName(x){return String(x||'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+  .replace(/[^\u0621-\u064Aa-z0-9\s]/gi,' ').toLowerCase().split(/\s+/).map(w=>w.replace(/^ال(?=..)/,'')).filter(w=>w&&!AR_STOP.has(w)).join(' ')}
+function nameSim(a,b){const A=normName(a),B=normName(b);if(!A||!B)return 0;if(A===B)return 1;
+  const bg=s=>{const t=s.replace(/\s+/g,' '),m=new Map();for(let i=0;i<t.length-1;i++){const k=t.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return m};
+  const X=bg(A),Y=bg(B);let inter=0,n=0;X.forEach((v,k)=>{n+=v;if(Y.has(k))inter+=Math.min(v,Y.get(k))});Y.forEach(v=>n+=v);return n?2*inter/n:0}
+const normGov=g=>String(g||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,'').replace(/^ال/,'');
+// الحساب المربوط بحجز (لو موجود)
+async function orgOfBooking(w){if(!w)return null;if(w.orgId){const o=await db.doc('orgs/'+w.orgId).get();if(o.exists)return {id:o.id,...o.data()}}
+  const q=await db.collection('orgs').where('waitlistId','==',w.id).limit(1).get();return q.empty?null:{id:q.docs[0].id,...q.docs[0].data()}}
+// المدفوع من رسوم التأسيس: إيصالات العربون ورسوم الإعداد السارية على الحجز
+async function setupPaid(w){if(!w)return 0;const q=await db.collection('receipts').where('bookingId','==',w.id).get();
+  return q.docs.map(d=>d.data()).filter(r=>r.status!=='void'&&['deposit','setup'].includes(r.kind)).reduce((s,r)=>s+(+r.amount||0),0)}
+// مفتاح الجمعية في سجل الاستخدام: الحجز، ولو مفيش حجز الحساب
+const useKey=t=>t.bookingId?'b_'+t.bookingId:'o_'+t.orgId;
+// الهدية الفعلية بعد قواعد التداخل. بترجع كمان التحذيرات اللي الأدمن لازم يشوفها قبل الموافقة
+async function vEffect(v,t,cfg){
+  const w=t.bookingId?await db.doc('funding_waitlist/'+t.bookingId).get().then(d=>d.exists?{id:d.id,...d.data()}:null):null;
+  const o=t.orgId?await db.doc('orgs/'+t.orgId).get().then(d=>d.exists?{id:d.id,...d.data()}:null):await orgOfBooking(w);
+  const led=(await db.doc('fp_voucher_uses/'+useKey({bookingId:w&&w.id,orgId:o&&o.id})).get()).data()||{};
+  const gift=v.gift||{},warn=[];let exempt=!!gift.exempt,months=+gift.months||0,creditEgp=0,creditMonths=0,block='';
+  const price=+((w&&w.quote&&w.quote.setup)||0)||cfg.setupPrice,monthly=+((w&&w.quote&&w.quote.monthly)||0)||cfg.monthly;
+  const paidPlan=!!o&&o.plan!=='trial';let paid=await setupPaid(w);if(paidPlan&&paid<price)paid=price;// المشترك المدفوع اعتبرناه دافع التأسيس
+  const others=(led.codes||[]).filter(c=>c!==v.code);
+  if(v.type==='A'&&(led.codes||[]).some(c=>c!==v.code&&c.startsWith('TM26-A-')))block='الجمعية دي استخدمت قسيمة جمعية (A) قبل كده: '+others.filter(c=>c.startsWith('TM26-A-')).join('، ');
+  if(exempt){
+    if(led.exemptBy&&led.exemptBy!==v.code){exempt=false;months+=+cfg.vWhenExempted||0;warn.push('الإعفاء من رسوم التأسيس اتطبق قبل كده بقسيمة '+led.exemptBy+'، فالقسيمة دي اتحولت لـ '+cfg.vWhenExempted+' شهور مجانا')}
+    else if(paid>=price){exempt=false;months+=+cfg.aWhenSetupPaid||0;warn.push('الجمعية دافعة رسوم التأسيس بالكامل'+(paidPlan?' (مشتركة بالفعل)':'')+'، فالإعفاء اتحول لـ '+cfg.aWhenSetupPaid+' شهور مجانا')}
+    else if(paid>0){creditEgp=paid;creditMonths=Math.floor(paid/monthly);
+      warn.push('الجمعية دافعة '+paid.toLocaleString('en-US')+' جنيه من رسوم التأسيس: باقي الرسوم اتلغى، والمدفوع بيتخصم من الاشتراك = '+creditMonths+' شهور'+(paid-creditMonths*monthly>0?' و'+(paid-creditMonths*monthly).toLocaleString('en-US')+' جنيه رصيد':''))}}
+  const had=+led.months||0,max=+cfg.maxMonths||0;let total=months+creditMonths;
+  if(max&&had+total>max){const cut=Math.max(0,max-had);warn.push('الحد الأقصى للشهور المجانية للجمعية '+max+' شهور (عندها '+had+' قبل كده)، فاتطبق '+cut+' بس بدل '+total);
+    const over=had+total-max;if(months>=over)months-=over;else{creditMonths-=over-months;months=0}total=months+creditMonths}
+  if(others.length)warn.push('الجمعية عندها قسايم تانية: '+others.join('، '));
+  // مقارنة الاسم والمحافظة (قسيمة الجمعية بس)
+  const tName=(o&&o.name)||(w&&w.orgName)||'',tGov=(o&&o.gov)||(w&&w.gov)||'';
+  let sim=null;if(v.type==='A'){sim=Math.round(nameSim(v.assoc,tName)*100)/100;if(sim<0.6)warn.push('اسم الجمعية مختلف عن اسم القسيمة (تشابه '+Math.round(sim*100)+'%). اتأكد إنها نفس الجمعية');
+    if(v.gov&&tGov&&normGov(v.gov)!==normGov(tGov))warn.push('المحافظة مختلفة: القسيمة «'+v.gov+'» والجمعية «'+tGov+'»')}
+  if(v.type==='V')warn.push('قسيمة متطوع ('+(v.volunteer||'')+'): اتأكد مع المتطوع إنه اختار الجمعية دي قبل الموافقة');
+  return {exempt,months,creditEgp,creditMonths,total,warn,block,sim,target:{bookingId:(w&&w.id)||'',orgId:(o&&o.id)||'',name:tName,gov:tGov,paidPlan,plan:(o&&o.plan)||'',paidSetup:paid,setupPrice:price,monthly}}}
+const addMon=(d,m)=>{const x=new Date(d.getTime());const day=x.getDate();x.setMonth(x.getMonth()+m);if(x.getDate()<day)x.setDate(0);return x};
+async function applyMonths(orgId,n,code,by){const ref=db.doc('orgs/'+orgId);
+  return db.runTransaction(async tx=>{const o=(await tx.get(ref)).data()||{};const cur=o.paidUntil&&o.paidUntil.toDate?o.paidUntil.toDate():null;
+    const base=cur&&cur>new Date()?cur:new Date(),nu=addMon(base,n);
+    tx.update(ref,{paidUntil:Timestamp.fromDate(nu),updatedAt:FieldValue.serverTimestamp()});
+    tx.set(ref.collection('log').doc(),{action:'voucher_months',code,months:n,from:cur?Timestamp.fromDate(cur):null,to:Timestamp.fromDate(nu),by,at:FieldValue.serverTimestamp()});return nu})}
+const vLog=(code,what,extra)=>db.collection('fp_vouchers').doc(code).collection('log').add(Object.assign({what,at:FieldValue.serverTimestamp()},extra||{}));
+const vPublic=v=>({code:v.code,type:v.type,typeTxt:V_TYPES[v.type],assoc:v.type==='A'?v.assoc||'':'',gift:giftTxt(v.gift)});
+const maskPh=p=>{const d=String(p||'').replace(/\D/g,'');return d.length>4?'•••'+d.slice(-4):''};
+function parseSeed(text){const out=[],bad=[];
+  String(text||'').split(/\r?\n/).forEach((ln,i)=>{const line=ln.trim();if(!line)return;const cells=line.split(/\t|\s{2,}|\s*\|\s*/).map(x=>x.trim()).filter(Boolean);
+    const code=normCode(cells[0]||'');if(!V_RE.test(code)){if(/TM26/i.test(line))bad.push((i+1)+': '+line.slice(0,60));return}
+    const t=code[5],r={code,type:t};
+    if(t==='A'){r.assoc=cells[1]||'';r.gov=cells[2]||'';r.reason=cells[3]||'';const g=cells.slice(4).join(' ');r.gift={exempt:true,months:/3\s*شهور|٣\s*شهور/.test(g)?3:0}}
+    else if(t==='V'){r.volunteer=cells[1]||'';r.rank=cells[2]||'';r.gift={exempt:true,months:0}}
+    else{r.assoc=cells[1]||'';r.gift={exempt:false,months:0}}
+    out.push(r)});return {rows:out,bad}}
+exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.env.FP_EXTRA_ORIGIN?[process.env.FP_EXTRA_ORIGIN]:[]),maxInstances:5,secrets:[MAIL_PW]},async(req,res)=>{
+  if(req.method!=='POST')return bad(res,405,'POST only');
+  const b=req.body||{},action=String(b.action||'');
+  try{
+    const cfg=await vCfg();
+    // ---------- الجمعيات (من غير تسجيل دخول) ----------
+    if(action==='check'||action==='request'){
+      if(!await rateOk(req,action==='check'?15:6,'fpv_'+action))return bad(res,429,'محاولات كتير من نفس الجهاز. جرب كمان ساعة، أو كلمنا على واتساب');
+      const code=normCode(b.code);if(!V_RE.test(code))return bad(res,400,'الكود مش مكتوب صح. شكله زي كده: TM26-A-8EH2');
+      const ref=db.doc('fp_vouchers/'+code),snap=await ref.get();if(!snap.exists)return bad(res,404,'الكود ده مش موجود. راجعه تاني');
+      const v={code,...snap.data()};
+      if(v.type==='E')return bad(res,409,'الكود ده مقعد تدريب Enablix، ومش بيتفعل على منصة الفرص. هنتواصل معاكم بخصوص التدريب');
+      if(vExpired(cfg))return bad(res,410,'القسيمة كانت صالحة لحد '+arDay(cfg.deadline)+'، وانتهت');
+      if(v.status==='requested')return bad(res,409,'الكود ده عليه طلب تفعيل بالفعل وبيتراجع. هنتواصل معاكم');
+      if(['approved','applied'].includes(v.status))return bad(res,409,'الكود ده اتفعّل قبل كده');
+      if(action==='check')return res.json({ok:true,voucher:vPublic(v)});
+      // طلب التفعيل: لازم حجز أو حساب بالموبايل ورقم الإشهار
+      const phone=String(b.phone||''),reg=String(b.reg||'');
+      if(!normPhone(phone)||!normReg(reg))return bad(res,400,'اكتب الموبايل ورقم الإشهار اللي سجلتوا بيهم');
+      let w=await findBooking(phone,reg,true),o=w?await orgOfBooking(w):null;
+      if(!o&&!w){const q=await db.collection('orgs').get();const m=q.docs.find(d=>{const x=d.data();return normPhone(x.phone)===normPhone(phone)&&regMatch(x.regNumber,reg)});o=m?{id:m.id,...m.data()}:null}
+      if(!w&&!o)return res.status(404).json({error:'مش لاقيين جمعية مسجلة بالموبايل ورقم الإشهار دول. سجلوا جمعيتكم الأول، وبعدين فعلوا القسيمة',register:true});
+      const name=clip((o&&o.name)||(w&&w.orgName)||'',150),gov=clip((o&&o.gov)||(w&&w.gov)||'',40);
+      const ok=await db.runTransaction(async tx=>{const s=await tx.get(ref),x=s.data()||{};if(x.status&&x.status!=='available')return false;
+        tx.update(ref,{status:'requested',req:{bookingId:(w&&w.id)||'',orgId:(o&&o.id)||'',name,gov,phone:maskPh(phone),contact:clip(b.contact||'',100),note:clip(b.note||'',300),at:FieldValue.serverTimestamp()},updatedAt:FieldValue.serverTimestamp()});return true});
+      if(!ok)return bad(res,409,'الكود ده عليه طلب بالفعل');
+      await vLog(code,'requested',{bookingId:(w&&w.id)||'',orgId:(o&&o.id)||'',name});
+      mailSafe(NOTIFY_EMAIL,'🎁 طلب تفعيل قسيمة '+code+' – '+name,mailWrap('طلب تفعيل قسيمة هدية','<p>الكود: <b dir="ltr">'+escH(code)+'</b> ('+escH(V_TYPES[v.type])+')</p><p>الجمعية اللي طلبت: <b>'+escH(name)+'</b> – '+escH(gov)+'</p>'+(v.type==='A'?'<p>القسيمة باسم: '+escH(v.assoc||'')+'</p>':'<p>المتطوع: '+escH(v.volunteer||'')+'</p>')+'<p><a href="https://elzieni2007-crypto.github.io/tanmoyeen-platform/vouchers.html">راجع الطلب من صفحة القسايم</a></p>')).catch(()=>{});
+      return res.json({ok:true,voucher:vPublic(v),assoc:name})}
+    // ---------- الأدمن ----------
+    let t;try{t=await caller(req)}catch(e){return bad(res,e[0],e[1])}
+    if(t.email!==ADMIN_EMAIL||t.email_verified!==true)return bad(res,403,'للأدمن بس');
+    const by=t.email;
+    if(action==='list'){const q=await db.collection('fp_vouchers').get();const exp=vExpired(cfg);
+      const L=await Promise.all(q.docs.map(async d=>{const v={code:d.id,...d.data()};let eff=null;
+        if(v.status==='requested'&&v.req)eff=await vEffect(v,{bookingId:v.req.bookingId,orgId:v.req.orgId},cfg).catch(e=>({warn:['مشكلة في الحساب: '+e.message]}));
+        let ready=false;if(v.status==='approved'&&v.appr&&+v.appr.pendingMonths>0){const o=v.appr.orgId?(await db.doc('orgs/'+v.appr.orgId).get()).data():(await orgOfBooking(v.appr.bookingId?{id:v.appr.bookingId}:null));ready=!!o&&o.plan!=='trial'}
+        const view=v.type==='E'?'track':['available','requested'].includes(v.status||'available')&&exp?'expired':(v.status||'available');
+        return Object.assign(v,{view,eff,ready,seededAt:undefined,updatedAt:undefined,req:v.req&&Object.assign({},v.req,{at:v.req.at&&v.req.at.toDate?v.req.at.toDate().toISOString():''}),
+          appr:v.appr&&Object.assign({},v.appr,{at:v.appr.at&&v.appr.at.toDate?v.appr.at.toDate().toISOString():''})})}));
+      return res.json({cfg,vouchers:L.sort((a,b)=>a.code.localeCompare(b.code))})}
+    if(action==='seed'){const {rows,bad:badRows}=parseSeed(b.text);let added=0,updated=0,skipped=0;
+      for(const r of rows){const ref=db.doc('fp_vouchers/'+r.code),s=await ref.get();
+        if(!s.exists){await ref.set(Object.assign({status:'available',seededAt:FieldValue.serverTimestamp(),seededBy:by,updatedAt:FieldValue.serverTimestamp()},r));await vLog(r.code,'seeded',{by});added++}
+        else if((s.data().status||'available')==='available'){await ref.set(Object.assign({updatedAt:FieldValue.serverTimestamp()},r),{merge:true});updated++}else skipped++}
+      return res.json({ok:true,added,updated,skipped,bad:badRows})}
+    if(action==='config'){if(b.set&&typeof b.set==='object'){const s=b.set,up={};
+        if(/^\d{4}-\d{2}-\d{2}$/.test(s.deadline||''))up.deadline=s.deadline;
+        ['vWhenExempted','aWhenSetupPaid','maxMonths','setupPrice','monthly'].forEach(k=>{if(s[k]!=null&&s[k]!==''&&isFinite(+s[k])&&+s[k]>=0)up[k]=Math.round(+s[k])});
+        await db.doc('fp_meta/vouchers').set(Object.assign(up,{updatedAt:FieldValue.serverTimestamp(),updatedBy:by}),{merge:true})}
+      return res.json({cfg:await vCfg()})}
+    if(action==='search'){const qq=clip(b.q||'',80);if(qq.length<2)return res.json({items:[]});
+      const [W,O]=await Promise.all([waitlist(true),db.collection('orgs').get()]);const items=[];
+      O.docs.forEach(d=>{const x=d.data(),s=nameSim(qq,x.name);if(s>=0.35||String(x.name||'').includes(qq))items.push({kind:'org',orgId:d.id,bookingId:x.waitlistId||'',name:x.name||'',gov:x.gov||'',plan:x.plan||'',sim:s})});
+      W.forEach(x=>{const s=nameSim(qq,x.orgName);if((s>=0.35||String(x.orgName||'').includes(qq))&&!items.some(i=>i.bookingId===x.id))items.push({kind:'booking',bookingId:x.id,orgId:x.orgId||'',name:x.orgName||'',gov:x.gov||'',sim:s})});
+      return res.json({items:items.sort((a,b)=>b.sim-a.sim).slice(0,12)})}
+    const code=normCode(b.code);if(!V_RE.test(code))return bad(res,400,'الكود غلط');
+    const ref=db.doc('fp_vouchers/'+code),snap=await ref.get();if(!snap.exists)return bad(res,404,'الكود مش موجود');const v={code,...snap.data()};
+    if(action==='preview'){const tg={bookingId:String(b.bookingId||''),orgId:String(b.orgId||'')};if(!tg.bookingId&&!tg.orgId)return bad(res,400,'اختار الجمعية');
+      if(v.type==='E')return bad(res,409,'مقعد Enablix مش بيتفعل على المنصة');return res.json({eff:await vEffect(v,tg,cfg)})}
+    if(action==='reject'){if(!['requested','available'].includes(v.status||'available'))return bad(res,409,'القسيمة دي اتفعّلت، ماينفعش ترفضها');
+      await ref.update({status:'available',req:FieldValue.delete(),lastReject:{by,reason:clip(b.reason||'',200),at:FieldValue.serverTimestamp(),req:v.req||null},updatedAt:FieldValue.serverTimestamp()});
+      await vLog(code,'rejected',{by,reason:clip(b.reason||'',200)});return res.json({ok:true})}
+    if(action==='approve'){
+      if(v.type==='E')return bad(res,409,'مقعد Enablix مش بيتفعل على المنصة');
+      if(!['requested','available'].includes(v.status||'available'))return bad(res,409,'القسيمة دي اتفعّلت قبل كده');
+      if(vExpired(cfg)&&!(v.status==='requested'))return bad(res,410,'القسيمة انتهت صلاحيتها');// الطلب اللي اتقدم قبل آخر ميعاد يتوافق عليه بعده
+      const tg={bookingId:String(b.bookingId||(v.req&&v.req.bookingId)||''),orgId:String(b.orgId||(v.req&&v.req.orgId)||'')};
+      if(!tg.bookingId&&!tg.orgId)return bad(res,400,'اختار الجمعية المستفيدة');
+      const eff=await vEffect(v,tg,cfg);if(eff.block)return bad(res,409,eff.block);
+      const T=eff.target,key=useKey(T),led=db.doc('fp_voucher_uses/'+key),now=FieldValue.serverTimestamp();
+      // الإعفاء: عرض السعر بتاع الحجز يتغير (التأسيس 0، وجدية التعاقد = أول شهر)، ويتعلم على الحجز علشان أي عرض جديد يطلع معفى
+      let quoteUpd=false;
+      if(eff.exempt&&T.bookingId){const wr=db.doc('funding_waitlist/'+T.bookingId),w=(await wr.get()).data()||{};
+        const vx={code,exempt:true,at:new Date().toISOString(),by};const up={voucher:vx,updatedAt:now};
+        if(w.quote){const mo=+w.quote.monthly||cfg.monthly;up.quote=Object.assign({},w.quote,{setup:0,deposit:mo,voucher:{code,exempt:true,note:'معفى من رسوم التأسيس بقسيمة هدية '+code}});quoteUpd=true}
+        await wr.update(up);
+        if(w.quoteToken){const pr=db.doc('quote_public/'+w.quoteToken),p=await pr.get();if(p.exists)await pr.update({setup:0,deposit:+p.data().monthly||cfg.monthly,voucher:{code,exempt:true,note:'معفى من رسوم التأسيس بقسيمة هدية '+code},updatedAt:now})}}
+      // الشهور: بتتطبق على طول لو الجمعية مشتركة (مش تجريبي)، وإلا بتستنى لحد ما الحساب يتفعل بالدفع
+      const n=eff.months+eff.creditMonths;let applied=0,newUntil=null;
+      if(n>0&&T.orgId&&T.paidPlan){newUntil=await applyMonths(T.orgId,n,code,by);applied=n}
+      await led.set({codes:FieldValue.arrayUnion(code),months:FieldValue.increment(n),...(eff.exempt?{exemptBy:code}:{}),bookingId:T.bookingId,orgId:T.orgId,name:T.name,updatedAt:now},{merge:true});
+      const appr={by,at:now,bookingId:T.bookingId,orgId:T.orgId,name:T.name,gov:T.gov,effect:{exempt:eff.exempt,months:eff.months,creditEgp:eff.creditEgp,creditMonths:eff.creditMonths},warn:eff.warn,quoteUpdated:quoteUpd,monthsApplied:applied,pendingMonths:n-applied,note:clip(b.note||'',300)};
+      await ref.update({status:n-applied>0?'approved':'applied',appr,updatedAt:now});
+      await vLog(code,'approved',{by,target:T.name,exempt:eff.exempt,months:n,applied});
+      return res.json({ok:true,eff,applied,pending:n-applied,until:newUntil?newUntil.toISOString():''})}
+    if(action==='applyMonths'){if(v.status!=='approved'||!v.appr||!(+v.appr.pendingMonths>0))return bad(res,409,'مفيش شهور مستنية التطبيق');
+      let orgId=v.appr.orgId;if(!orgId){const o=await orgOfBooking(v.appr.bookingId?{id:v.appr.bookingId}:null);orgId=o&&o.id}
+      const o=orgId?(await db.doc('orgs/'+orgId).get()).data():null;if(!o)return bad(res,409,'الجمعية لسه مالهاش حساب على المنصة');if(o.plan==='trial')return bad(res,409,'حساب الجمعية لسه تجريبي. الشهور بتتطبق بعد الاشتراك المدفوع');
+      const n=+v.appr.pendingMonths,nu=await applyMonths(orgId,n,code,by);
+      await ref.update({status:'applied','appr.orgId':orgId,'appr.monthsApplied':FieldValue.increment(n),'appr.pendingMonths':0,updatedAt:FieldValue.serverTimestamp()});
+      await vLog(code,'months_applied',{by,months:n,orgId});return res.json({ok:true,until:nu.toISOString()})}
+    return bad(res,400,'طلب غير معروف')}
+  catch(e){console.error('fpvoucher',e);return bad(res,500,'حصلت مشكلة. جرب تاني')}
+});
