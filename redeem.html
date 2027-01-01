@@ -51,7 +51,7 @@ select{width:100%;padding:12px;border:1px solid #d3dee8;border-radius:12px;font:
 .chk input{flex:none!important;width:20px!important;height:20px!important;margin-top:2px;padding:0}
 .vid{display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px 14px;border-radius:12px;background:#fdecec;color:#a11d1d;font-weight:800;font-size:14px;text-decoration:none}
 </style>
-<style>.code{direction:ltr;text-align:center;font-weight:800;letter-spacing:2px;font-size:18px}.gift{background:#e3f6ee;border:1.5px solid #9fdcc2;border-radius:14px;padding:14px;margin:12px 0;text-align:center}.gift b{display:block;color:#0b6b48;font-size:16px}.gift span{font-size:13.5px;color:#2f5d4a;line-height:1.8}</style>
+<style>.code{direction:ltr;text-align:center;font-weight:800;letter-spacing:2px;font-size:18px}.box{background:#f6f8fc;border:1px solid #dde5ef;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:14px;line-height:1.8}.box h3{margin:0 0 4px;font-size:15px;color:#1a3a6e}.box ul{margin:0;padding-right:18px}.gift{background:#e3f6ee;border:1.5px solid #9fdcc2;border-radius:14px;padding:14px;margin:12px 0;text-align:center}.gift b{display:block;color:#0b6b48;font-size:16px}.gift span{font-size:13.5px;color:#2f5d4a;line-height:1.8}</style>
 </head>
 <body>
 <div class="wrap">
@@ -66,6 +66,7 @@ select{width:100%;padding:12px;border:1px solid #d3dee8;border-radius:12px;font:
   </div>
   <div class="card hide" id="c2">
     <div class="gift" id="gift"></div>
+    <div id="info"></div>
     <p>اكتبوا الموبايل ورقم الإشهار اللي سجلتوا بيهم جمعيتكم على منصة الفرص. الطلب هيتراجع من فريق تنمويين مصر، وهنبلغكم أول ما يتفعل.</p>
     <label for="ph">رقم الموبايل المسجل</label><input id="ph" type="tel" dir="ltr" inputmode="tel" maxlength="20">
     <label for="rg">رقم الإشهار</label><input id="rg" inputmode="numeric" maxlength="40">
@@ -93,12 +94,26 @@ function msg(id,t,ok){const m=$(id);m.className='msg '+(ok?'ok':'err');m.textCon
 async function call(body){const r=await fetch(URL_V,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch(e){}
   if(!r.ok){const e=new Error(j.error||'حصلت مشكلة. جرب تاني');e.j=j;throw e}return j}
 let CODE='';
+const egp=n=>Number(n||0).toLocaleString('en-US')+' ج.م';
+function infoHtml(v,P){P=P||{};const setup=+P.setup||5000,mo=+P.monthly||750,am=+P.annualMonths||10,three=/3\s*شهور/.test(v.gift||'');
+  return '<div class="box"><h3>منصة الفرص بتعمل إيه؟</h3><ul>'+
+    '<li>بتجيب لجمعيتكم فرص التمويل المناسبة ليها، بنسبة توافق مع ملفها</li>'+
+    '<li>بتحلل كل فرصة: الشروط والمستندات، ونقدّم ولا لأ</li>'+
+    '<li>بتكتب المقترح عربي وإنجليزي، والموازنة حسب شروط المانح</li>'+
+    '<li>حساب واحد للجمعية يدخل عليه أكتر من حد</li></ul></div>'+
+  '<div class="box"><h3>الهدية بتغطي إيه؟</h3><ul>'+
+    '<li>إعفاء من رسوم التأسيس ('+egp(setup)+')'+(three?' + 3 شهور اشتراك مجانا':'')+'</li>'+
+    '<li>لو جمعيتكم دفعت رسوم التأسيس قبل كده أو مشتركة خلاص، الإعفاء بيتحول لـ 3 شهور اشتراك مجانا</li></ul></div>'+
+  '<div class="box"><h3>وبعد الهدية؟</h3><ul>'+
+    '<li>الاشتراك في المنصة مدفوع: <b>'+egp(mo)+' في الشهر</b>، أو <b>'+egp(mo*am)+' في السنة</b> (12 شهر بسعر '+am+')</li>'+
+    '<li>بعد ما نفعّل القسيمة هيوصلكم <b>عرض سعر فيه كل التفاصيل</b> على الإيميل</li>'+
+    '<li>مفيش أي دفع أو التزام غير لما توافقوا على العرض</li></ul></div>'}
 const qs=new URLSearchParams(location.search).get('k');if(qs)$('code').value=qs;
 $('b1').onclick=async()=>{const b=$('b1');b.disabled=true;$('m1').className='msg';
   try{const j=await call({action:'check',code:$('code').value});CODE=$('code').value;const v=j.voucher;
     $('gift').innerHTML='<b>'+esc(v.typeTxt)+' <span dir="ltr">'+esc(v.code)+'</span></b><span>'+(v.assoc?'باسم: '+esc(v.assoc)+'<br>':'')+'الهدية: '+esc(v.gift)+
       (v.type==='V'?'<br>هدية من متطوع لجمعية يختارها. لو جمعيتكم أخدت الإعفاء قبل كده، الهدية بتبقى 3 شهور مجانا.':'')+'</span>';
-    $('c1').classList.add('hide');$('c2').classList.remove('hide');$('ph').focus()}
+    $('info').innerHTML=infoHtml(v,j.price);$('c1').classList.add('hide');$('c2').classList.remove('hide');$('ph').focus()}
   catch(e){msg('m1',e.message)}finally{b.disabled=false}};
 $('code').onkeydown=e=>{if(e.key==='Enter')$('b1').click()};
 $('back').onclick=()=>{$('c2').classList.add('hide');$('c1').classList.remove('hide');$('reg').classList.add('hide');$('m2').className='msg'};
@@ -106,7 +121,7 @@ $('b2').onclick=async()=>{const b=$('b2');$('m2').className='msg';$('reg').class
   if($('ph').value.replace(/\D/g,'').length<8)return msg('m2','اكتب رقم الموبايل صح');if(!$('rg').value.trim())return msg('m2','اكتب رقم الإشهار');
   b.disabled=true;
   try{const j=await call({action:'request',code:CODE,phone:$('ph').value,reg:$('rg').value,contact:$('ct').value});
-    $('done').innerHTML='طلب تفعيل القسيمة <b dir="ltr">'+esc(j.voucher.code)+'</b> لجمعية <b>'+esc(j.assoc)+'</b> وصل لفريق تنمويين مصر. هنراجعه ونبلغكم أول ما يتفعل.<br>الهدية: '+esc(j.voucher.gift)+'.';
+    $('done').innerHTML='طلب تفعيل القسيمة <b dir="ltr">'+esc(j.voucher.code)+'</b> لجمعية <b>'+esc(j.assoc)+'</b> وصل لفريق تنمويين مصر.<br>الهدية: '+esc(j.voucher.gift)+'.<br><br><b>اللي جاي:</b> هنراجع الطلب، وأول ما يتفعّل هيوصلكم إيميل فيه عرض السعر بعد الإعفاء وكل التفاصيل. مفيش أي دفع أو التزام غير لما توافقوا على العرض.';
     $('c2').classList.add('hide');$('c3').classList.remove('hide')}
   catch(e){msg('m2',e.message);if(e.j&&e.j.register)$('reg').classList.remove('hide')}finally{b.disabled=false}};
 </script>

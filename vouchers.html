@@ -158,7 +158,7 @@ function picker(box,code){box.innerHTML='<div class="card" style="background:#f8
 async function approve(code,tg,eff,m){
   const lines=['تفعيل القسيمة '+code+' لـ «'+((eff&&eff.target&&eff.target.name)||'')+'»','الهدية: '+effTxt(eff||{})].concat((eff&&eff.warn||[]).map(w=>'⚠️ '+w));
   if(!confirm(lines.join('\n\n')+'\n\nمتأكد؟'))return;
-  try{const j=await api(Object.assign({action:'approve',code},tg||{}));m.className='msg ok';m.textContent='✅ اتفعّلت: '+effTxt(j.eff)+(j.applied?' · اتضاف '+j.applied+' شهور على الاشتراك':'')+(j.pending?' · '+j.pending+' شهور مستنية الاشتراك':'');setTimeout(load,1200)}
+  try{const j=await api(Object.assign({action:'approve',code},tg||{}));m.className='msg ok';m.textContent='✅ اتفعّلت: '+effTxt(j.eff)+(j.applied?' · اتضاف '+j.applied+' شهور على الاشتراك':'')+(j.pending?' · '+j.pending+' شهور مستنية الاشتراك':'')+(j.mailed?' · اتبعت إيميل للجمعية بالتفاصيل'+(j.quoteUrl?' وعرض السعر':''):' · ⚠️ مفيش إيميل للجمعية، بلغهم بنفسك'+(j.quoteUrl?' وابعتلهم عرض السعر':''));if(j.quoteUrl)m.innerHTML=esc(m.textContent)+' · <a href="'+esc(j.quoteUrl)+'" target="_blank" rel="noopener">عرض السعر</a>';setTimeout(load,j.quoteUrl?6000:1200)}
   catch(e){m.className='msg err';m.textContent=e.message}}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.fst){F.st=b.dataset.fst;render();return}if(b.dataset.fty){F.ty=b.dataset.fty;render();return}

@@ -521,7 +521,7 @@ exports.fpremind=onSchedule({schedule:'0 9 * * *',timeZone:'Africa/Cairo',region
 // وكل التعامل معاها من هنا. الجمعية بتبعت الكود + الموبايل + رقم الإشهار، والطلب بيروح للأدمن يراجعه ويوافق.
 // قواعد التداخل إعدادات في fp_meta/vouchers وبتتغير من صفحة الأدمن (vouchers.html).
 const V_RE=/^TM26-[AVE]-[A-HJ-NP-Z2-9]{4}$/;
-const V_CFG0={deadline:'2027-03-31',vWhenExempted:3,aWhenSetupPaid:3,maxMonths:12,setupPrice:5000,monthly:750};
+const V_CFG0={deadline:'2027-03-31',vWhenExempted:3,aWhenSetupPaid:3,maxMonths:12,setupPrice:5000,monthly:750,annualMonths:10};
 const V_TYPES={A:'قسيمة جمعية',V:'قسيمة متطوع',E:'مقعد تدريب Enablix'};
 function normCode(x){let s=String(x||'').toUpperCase().replace(/[\s\u200f\u200e]/g,'').replace(/[–—_‐-]/g,'-');
   if(/^TM26[AVE][A-Z0-9]{4}$/.test(s))s=s.slice(0,4)+'-'+s[4]+'-'+s.slice(5);
@@ -579,6 +579,25 @@ async function applyMonths(orgId,n,code,by){const ref=db.doc('orgs/'+orgId);
     tx.update(ref,{paidUntil:Timestamp.fromDate(nu),updatedAt:FieldValue.serverTimestamp()});
     tx.set(ref.collection('log').doc(),{action:'voucher_months',code,months:n,from:cur?Timestamp.fromDate(cur):null,to:Timestamp.fromDate(nu),by,at:FieldValue.serverTimestamp()});return nu})}
 const vLog=(code,what,extra)=>db.collection('fp_vouchers').doc(code).collection('log').add(Object.assign({what,at:FieldValue.serverTimestamp()},extra||{}));
+const vPrice=c=>({setup:+c.setupPrice||0,monthly:+c.monthly||0,annualMonths:+c.annualMonths||10});
+const egp=n=>Number(n||0).toLocaleString('en-US')+' ج.م';
+// إيميل للجمعية بعد الموافقة: الهدية اتفعّلت، وإيه اللي جاي، وإيه اللي هتدفعه بالظبط (علشان محدش يفتكر إن المنصة مجانية)
+async function vNotify({to,name,code,eff,n,applied,until,quoteUrl,cfg}){if(!to)return false;const P=vPrice(cfg);
+  const li=a=>'<li style="margin:6px 0">'+a+'</li>';let got=[],next=[];
+  if(eff.exempt)got.push(li('<b>إعفاء من رسوم التأسيس</b> ('+egp(P.setup)+')'));
+  if(n>0)got.push(li('<b>'+n+' شهور اشتراك مجانا</b>'+(eff.creditMonths?' (منها '+eff.creditMonths+' شهور مقابل اللي دفعتوه من رسوم التأسيس)':'')));
+  if(applied&&until)next.push(li('الشهور اتضافت على اشتراككم، واشتراككم بقى ساري لحد <b>'+escH(arDate(new Date(until)))+'</b>.'));
+  else if(n>0)next.push(li('الشهور المجانية هتتضاف على اشتراككم أول ما الاشتراك يبدأ.'));
+  if(quoteUrl){next.push(li('عرض السعر الخاص بجمعيتكم اتحدث بالإعفاء. افتحوه وراجعوا التفاصيل قبل أي دفع.'));
+    next.push(li('الاشتراك في المنصة <b>شهري: '+egp(P.monthly)+' في الشهر</b>، أو <b>سنوي: '+egp(P.monthly*P.annualMonths)+'</b> (12 شهر بسعر '+P.annualMonths+').'));
+    next.push(li('علشان تأكدوا مكانكم بتدفعوا أول شهر اشتراك بس ('+egp(P.monthly)+')، وده بيتحسب من اشتراككم.'));
+    next.push(li('مفيش أي التزام غير لما توافقوا على العرض وتدفعوا.'))}
+  const body='أهلا بيكم،<br>مبروك! قسيمة الهدية <b dir="ltr">'+escH(code)+'</b> اتفعّلت لـ <b>'+escH(name)+'</b>.'+
+    '<p style="margin:14px 0 4px;font-weight:700">هديتكم:</p><ul style="margin:0;padding-right:20px">'+got.join('')+'</ul>'+
+    (next.length?'<p style="margin:14px 0 4px;font-weight:700">اللي جاي:</p><ul style="margin:0;padding-right:20px">'+next.join('')+'</ul>':'')+
+    (quoteUrl?'<p style="margin:18px 0"><a href="'+escH(quoteUrl)+'" style="display:inline-block;background:#1a3a6e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">افتح عرض السعر</a></p>':'')+
+    '<p style="color:#5b6b80;font-size:13px">منصة الفرص بتساعد جمعيتكم توصل للمنح المناسبة ليها، وتحلل شروطها، وتكتب المقترح والموازنة. إحنا مش الجهة المانحة ومش بنضمن الحصول على التمويل.</p>';
+  return mailSafe(to,'🎁 قسيمة الهدية اتفعّلت لـ '+name,mailWrap('قسيمة الهدية اتفعّلت',body))}
 const vPublic=v=>({code:v.code,type:v.type,typeTxt:V_TYPES[v.type],assoc:v.type==='A'?v.assoc||'':'',gift:giftTxt(v.gift)});
 const maskPh=p=>{const d=String(p||'').replace(/\D/g,'');return d.length>4?'•••'+d.slice(-4):''};
 function parseSeed(text){const out=[],bad=[];
@@ -604,7 +623,7 @@ exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.en
       if(vExpired(cfg))return bad(res,410,'القسيمة كانت صالحة لحد '+arDay(cfg.deadline)+'، وانتهت');
       if(v.status==='requested')return bad(res,409,'الكود ده عليه طلب تفعيل بالفعل وبيتراجع. هنتواصل معاكم');
       if(['approved','applied'].includes(v.status))return bad(res,409,'الكود ده اتفعّل قبل كده');
-      if(action==='check')return res.json({ok:true,voucher:vPublic(v)});
+      if(action==='check')return res.json({ok:true,voucher:vPublic(v),price:vPrice(cfg)});
       // طلب التفعيل: لازم حجز أو حساب بالموبايل ورقم الإشهار
       const phone=String(b.phone||''),reg=String(b.reg||'');
       if(!normPhone(phone)||!normReg(reg))return bad(res,400,'اكتب الموبايل ورقم الإشهار اللي سجلتوا بيهم');
@@ -617,7 +636,7 @@ exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.en
       if(!ok)return bad(res,409,'الكود ده عليه طلب بالفعل');
       await vLog(code,'requested',{bookingId:(w&&w.id)||'',orgId:(o&&o.id)||'',name});
       mailSafe(NOTIFY_EMAIL,'🎁 طلب تفعيل قسيمة '+code+' – '+name,mailWrap('طلب تفعيل قسيمة هدية','<p>الكود: <b dir="ltr">'+escH(code)+'</b> ('+escH(V_TYPES[v.type])+')</p><p>الجمعية اللي طلبت: <b>'+escH(name)+'</b> – '+escH(gov)+'</p>'+(v.type==='A'?'<p>القسيمة باسم: '+escH(v.assoc||'')+'</p>':'<p>المتطوع: '+escH(v.volunteer||'')+'</p>')+'<p><a href="https://elzieni2007-crypto.github.io/tanmoyeen-platform/vouchers.html">راجع الطلب من صفحة القسايم</a></p>')).catch(()=>{});
-      return res.json({ok:true,voucher:vPublic(v),assoc:name})}
+      return res.json({ok:true,voucher:vPublic(v),assoc:name,price:vPrice(cfg)})}
     // ---------- الأدمن ----------
     let t;try{t=await caller(req)}catch(e){return bad(res,e[0],e[1])}
     if(t.email!==ADMIN_EMAIL||t.email_verified!==true)return bad(res,403,'للأدمن بس');
@@ -673,8 +692,16 @@ exports.fpvoucher=onRequest({region:'us-central1',cors:ORIGINS.concat(process.en
       await led.set({codes:FieldValue.arrayUnion(code),months:FieldValue.increment(n),...(eff.exempt?{exemptBy:code}:{}),bookingId:T.bookingId,orgId:T.orgId,name:T.name,updatedAt:now},{merge:true});
       const appr={by,at:now,bookingId:T.bookingId,orgId:T.orgId,name:T.name,gov:T.gov,effect:{exempt:eff.exempt,months:eff.months,creditEgp:eff.creditEgp,creditMonths:eff.creditMonths},warn:eff.warn,quoteUpdated:quoteUpd,monthsApplied:applied,pendingMonths:n-applied,note:clip(b.note||'',300)};
       await ref.update({status:n-applied>0?'approved':'applied',appr,updatedAt:now});
-      await vLog(code,'approved',{by,target:T.name,exempt:eff.exempt,months:n,applied});
-      return res.json({ok:true,eff,applied,pending:n-applied,until:newUntil?newUntil.toISOString():''})}
+      // عرض السعر: لو الحجز معفى ومالوش عرض ساري، يتعمل عرض جديد (بيطلع بالإعفاء تلقائي)، وبعدين إيميل للجمعية بالتفاصيل
+      let quoteUrl='',mailed=false;
+      try{const w=T.bookingId?await db.doc('funding_waitlist/'+T.bookingId).get():null,wd=w&&w.exists?{id:w.id,...w.data()}:null;
+        const o=T.orgId?(await db.doc('orgs/'+T.orgId).get()).data()||{}:{};
+        if(wd&&eff.exempt&&!T.paidPlan){const r=await quoteFromBooking(wd,o);quoteUrl=(r&&r.url)||''}
+        const to=(wd&&wd.contactEmail)||o.email||'';
+        mailed=await vNotify({to,name:T.name,code,eff,n,applied,until:newUntil?newUntil.toISOString():'',quoteUrl,cfg});
+        await ref.update({'appr.quoteUrl':quoteUrl,'appr.mailed':!!mailed})}catch(e){console.error('voucher notify',e)}
+      await vLog(code,'approved',{by,target:T.name,exempt:eff.exempt,months:n,applied,mailed:!!mailed});
+      return res.json({ok:true,eff,applied,pending:n-applied,until:newUntil?newUntil.toISOString():'',quoteUrl,mailed:!!mailed})}
     if(action==='applyMonths'){if(v.status!=='approved'||!v.appr||!(+v.appr.pendingMonths>0))return bad(res,409,'مفيش شهور مستنية التطبيق');
       let orgId=v.appr.orgId;if(!orgId){const o=await orgOfBooking(v.appr.bookingId?{id:v.appr.bookingId}:null);orgId=o&&o.id}
       const o=orgId?(await db.doc('orgs/'+orgId).get()).data():null;if(!o)return bad(res,409,'الجمعية لسه مالهاش حساب على المنصة');if(o.plan==='trial')return bad(res,409,'حساب الجمعية لسه تجريبي. الشهور بتتطبق بعد الاشتراك المدفوع');
